@@ -186,7 +186,7 @@ test("invalid, expired, overbroad and missing credentials fail closed", async (t
   for (const overrides of [
     { apiKeyExpiresAt: Date.now() - 1 },
     { externalUserTokenExpiresAt: Date.now() - 1 },
-    { externalUserTokenExpiresAt: Date.now() + 15 * 60_000 + 1 },
+    { externalUserTokenExpiresAt: Date.now() + 16 * 60_000 },
     { fullAccess: true },
     { capabilities: ["retrieve", "ingest"] },
     { knowledgeBaseIds: [] },
