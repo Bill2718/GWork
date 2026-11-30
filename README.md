@@ -4,7 +4,7 @@ GWork 是 AI Work V2.0 企业工作平台的研发仓库。开发依据为项目
 
 ## 本地验证
 
-使用 Node.js 24.14.1 和 pnpm 10.33.0。
+使用 Node.js 24.22.1 和 pnpm 10.33.0。
 
 ```sh
 pnpm install --frozen-lockfile

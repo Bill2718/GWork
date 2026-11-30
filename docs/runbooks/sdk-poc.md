@@ -72,4 +72,22 @@ docker image ls --digests
 
 锁文件摘要：`pnpm-lock.yaml` SHA-256 `6a18ecdb1cd1ef5afb9fa61254bcbd9f0457f442ff322a16611c574edd864b6b`；`skills/procurement-report/uv.lock` SHA-256 `bf1f784d24a5a84eefffa05448f7c106cc5367a19bf31fb0ef8191e274a304c6`。pnpm 生产依赖审计为 0 项已知漏洞；uv 锁定的 11 个包为 0 项已知漏洞。CycloneDX 1.7 SBOM 有 740 个组件，包含开发依赖；生产许可证报告有 12 类，无标记为 unknown 的项目。LGPL-3.0-or-later 的 `@img/sharp-libvips-darwin-arm64@1.3.4` 与 MPL-2.0 的三个 `@deepseek-ai/libreoffice-kit@0.2.3` 包需法务评估实际分发义务。报告经常见密钥模式扫描未命中，但这不能证明排除所有敏感内容。
 
-Docker SBOM CLI 为 docker-sbom 0.6.0 / Syft 0.43.0；本轮仅核验本机工具和镜像 digest，没有对镜像执行漏洞扫描，也没有签名或备份恢复演练。Node/Higress/WeKnora/PostgreSQL/Redis 等固定镜像仍需完整镜像漏洞与许可证检查。故 T14 仍开放；0 已知依赖漏洞结果只针对本次锁文件和扫描时点，不代表全仓库、镜像或后续更新安全。
+Docker SBOM CLI 为 docker-sbom 0.6.0 / Syft 0.43.0。随后使用 Anchore Grype 0.122.0（macOS arm64 官方校验和 `ca8907493c82181b0ceb6fe782ebdcb98b30dcd477319aaad7be89aa7590461b`，内置 Syft 1.57.2）及漏洞库 schema 6.1.10（构建于 2026-11-30）扫描锁定镜像。原始 JSON 与日志位于本地忽略目录 `.poc/t14-refresh/`。结果为扫描器匹配数及唯一公告数；尚未逐条验证可利用性，不应把扫描匹配直接视为已确认可利用漏洞：
+
+| 镜像（锁定 tag） | OCI 索引 / 本机 arm64 manifest digest | 匹配数 / 唯一公告 | 唯一公告 Critical / High | KEV 命中 |
+| --- | --- | ---: | ---: | --- |
+| Higress 2.2.6 | `3e7de95a…073b87` / `8601eab4…f49c683` | 1281 / 647 | 46 / 172 | CVE-2025-24813、GHSA-83qj-6fr2-vhqg、GO-2026-6888 |
+| WeKnora 0.9.1 | `66f26e53…84b426` / `a31b895a…9dfa35` | 4136 / 1090 | 41 / 312 | CVE-2026-111497、GO-2026-6888 |
+| ParadeDB 0.25.11-pg17 | `78d65750…b0f95` / `449daf3b…9e957` | 1201 / 521 | 20 / 153 | CVE-2026-111497 |
+| Redis 7.0-alpine | `c9d92d84…7386b2` / `7a6487ac…8900e4` | 84 / 52 | 5 / 25 | 无 |
+| Node 24.14.1-bookworm-slim | `b506e732…da26c` / `03253ad1…a61d` | 373 / 231 | 10 / 73 | CVE-2026-111497 |
+| DSH smoke（Node 24.22.1 重建） | 本机 image ID `e022f401…7fc6a86` | 318 / 177 | 2 / 50 | 无 |
+| Node 24.22.1-bookworm-slim（更新候选） | `be8204d4…605c` / `932a44ad…23bfbd` | 277 / 145 | 1 / 32 | 无 |
+
+Node 官方 2026-10-21 安全公告将 CVE-2026-111497 定为高危 Brotli 解码器越界写，并列出 Node 24.22.1 为 24.x 修复版本。已将 DSH smoke 与 Higress/WeKnora 合成 Compose 所用 Node 镜像升级到该版本并固定 OCI 索引 digest；本机重建的 DSH smoke 容器实际报告 `v24.22.1`。更新后的 DSH 镜像扫描不再匹配该 KEV，但仍有 2 项 Critical、50 项 High 的唯一公告；Node 基础镜像仍有 1 项 Critical、32 项 High。两者都需逐项确认来源、修复版本和运行时可达性。
+
+已将 `versions.lock`、README、采购 POC 指引与 GitHub Actions CI 的 Node 基线同步为 24.22.1。原主机 Node 仍是 24.14.1；另在隔离目录按本仓库改动快照、使用 Node 24.22.1 官方固定镜像重新冻结安装，`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 均通过（Harness 10 项通过，200 次长测按默认配置跳过）。该验证覆盖了 CI 将使用的新 Node 版本。
+
+更新镜像后重新运行本机 Higress 三路 SSE、三路只读工具回合及 DSH SDK 请求均通过；WeKnora v0.9.1 合成双租户 REST 与 GWork adapter list/search/read/download 探针通过，临时 Compose 与数据卷已清理。新建 DSH smoke 镜像实际报告 `v24.22.1`。
+
+T14 仍未通过：全套容器镜像仍存在待分诊的高危/严重匹配；Node 更新候选自身也有剩余发现；LGPL/MPL 许可证义务仍待法务核查；签名、镜像来源证明及备份恢复演练尚未验收。依赖审计为 0 已知漏洞仅适用于本次 lockfile 与扫描时点，不能替代镜像分诊或安全签字。工具与漏洞库缓存、扫描报告均为本机临时证据，未提交。

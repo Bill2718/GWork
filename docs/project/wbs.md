@@ -34,7 +34,7 @@
 | I02 WeKnora | 固定 v0.9.1 双用户合成真实 REST 探针覆盖 list/search/read/download、租户级 retrieve key、短期 GWork HS256 principal 及越权拒绝；adapter 13 项回归通过。本机用户服务为 `latest`，匿名只读探针均返回 401，未读取或使用用户凭据 | T05 未完成：按阶段等待 B01 控制面；接入企业 SSO、持久 ResourceBinding/RBAC 与生产密钥解析器后，以两个 GWork 身份完成完整 T05 |
 | I03 只读 MCP | 合成采购 MCP 授权测试及 DSH 调用测试通过（2 项） | 合成验证完成；接企业 API 和双身份越权验收仍待办 |
 | O01 文件产物 | 合成采购流程生成可编辑 XLSX/PPTX/DOCX/PDF 及 SHA-256 清单；10 项 writer/集成测试通过；5 种风险行数×5 变体×4 格式共 100 份，本机 LibreOffice 26.2.2.2 转换/回读 100/100，逐份内容断言通过；Microsoft Excel 原生打开 XLSX 2/2，Word DOCX 1/1（首页整页与末页抽查），PowerPoint PPTX 1/1（15 张），Preview PDF 1/1（5 页） | 部分完成；T09 仍需目标 Office/阅读器矩阵原生打开率和批量内容核验；抽样均为合成数据，不构成兼容率或生产验收。Word 显示 3 页、LibreOffice 4 页，需评估跨渲染器分页差异 |
-| S01 安全 | 威胁模型已建立，生命周期新增失败关闭回归通过；2026-12-01 锁定 pnpm 生产依赖和 Python 依赖刷新审计均为 0 项已知漏洞；SBOM/许可证结果见 SDK POC runbook | 未完成；LGPL/MPL 分发义务需法务核查；镜像扫描、签名、恢复演练和 50 条恶意输入 T08 未完成；还依赖 T07 与独立安全复核 |
+| S01 安全 | 威胁模型已建立，生命周期失败关闭回归通过；锁定 pnpm 生产依赖和 Python 依赖审计均为 0 项已知漏洞；Grype 0.122.0 已扫描锁定镜像，发现多项待分诊 Critical/High 和 KEV；Node 24.22.1 已更新到开发基线、CI 与合成容器，并在该 Node 镜像下重跑全套仓库检查；Higress、WeKnora、DSH smoke 合成探针复跑通过 | 未完成且 T14 不通过；重建后的 DSH 镜像仍有待分诊发现（2 Critical/50 High 唯一公告），Node 基础镜像也有 1 Critical/32 High；LGPL/MPL 分发义务需法务核查；签名、恢复演练、50 条恶意输入 T08 未完成；还依赖 T07 与独立安全复核。明细见 [SDK POC 记录](../runbooks/sdk-poc.md) |
 
 本轮仓库级 `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 均通过；WeKnora Adapter 13 项通过，Harness Adapter 常规模式 10 项通过、1 项长测跳过；rc.5 和 rc.4 显式启用长测均 11 项通过（各含 200/200）。详情见 [SDK POC 记录](../runbooks/sdk-poc.md)。T01/T13 结果仅限已执行的版本与本机合成环境，不据此判定 G1 准入。
 

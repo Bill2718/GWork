@@ -13,7 +13,7 @@
 
 ## 复现
 
-准备 Node.js 24.14.1、pnpm 10.33.0、uv 0.12.10。以下命令从仓库根目录执行。
+准备 Node.js 24.22.1、pnpm 10.33.0、uv 0.12.10。以下命令从仓库根目录执行。
 
 ```sh
 pnpm install --frozen-lockfile
