@@ -10,7 +10,7 @@ interface LaunchOptions {
   workspace: string;
   home: string;
   fixturePort: number;
-  approvalFixturePatch?: string;
+  fixturePatch?: string;
 }
 
 export interface SourceEvent {
@@ -37,7 +37,7 @@ export class DshPocRun {
     this.#workspace = options.workspace;
     this.#sessionId = sessionId;
     const patches = [restrictedPatch];
-    if (options.approvalFixturePatch) patches.push(options.approvalFixturePatch);
+    if (options.fixturePatch) patches.push(options.fixturePatch);
     this.#client = new HarnessClient({
       profile: "sdk-minimal",
       processCwd: options.workspace,

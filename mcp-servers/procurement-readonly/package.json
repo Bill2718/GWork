@@ -1,0 +1,21 @@
+{
+  "name": "@gwork/procurement-mcp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "biome lint src test",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test --test-reporter=spec test/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@gwork/harness-adapter": "workspace:*",
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  }
+}

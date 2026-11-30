@@ -33,3 +33,9 @@ docker run --rm --pull=never --network none --read-only \
 | 使用受控真实服务 | Higress 模型路由、WeKnora ACL、只读 MCP 由服务端判权 |
 
 强隔离环境、真实模型和企业授权数据进入后续验收，记录镜像 digest、实际运行结果和环境销毁证据。以通过同一验收的企业 VM 作为回退候选。
+
+## 本机双容器与 microVM 验证
+
+构建冒烟镜像后，在仓库根目录运行 `node tests/integration/container-isolation.mjs`。两个 Run 分别进入独立容器，各自在相同绝对路径写入自己的临时标识。两边进入实际模型请求后交叉核对工作区。停止 A、确认整个容器退出并核对 B 仍在运行，再释放 B 的合成模型响应并确认正常完成。用例结束后删除两个临时容器。
+
+Docker Sandbox 0.12.0 的本机 microVM 内也完成了八项容器约束自检与三项 SDK 冒烟。模板 digest 为 `sha256:7a248c96459694d181d9d51ffc9e530c0b9a4cb3d1887cc070425336b1fb5115`。加载同一个本地构建产物，VM 默认拒绝出网，VM 内测试容器使用纯回环网络，验证后删除临时 VM。OpenSandbox 与实际企业运行环境仍需按上面的强隔离矩阵验收。

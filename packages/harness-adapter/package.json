@@ -16,5 +16,6 @@
     "@biomejs/biome": "2.6.9",
     "@types/node": "24.10.1",
     "typescript": "5.9.3"
-  }
+  },
+  "exports": "./dist/poc.js"
 }

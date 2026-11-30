@@ -18,3 +18,18 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          version: 0.12.10
+          enable-cache: false
+      - run: uv run --project skills/procurement-report --frozen --python 3.12.14 python -m unittest discover -s skills/procurement-report -v
+      - name: Verify the synthetic procurement workflow
+        env:
+          GWORK_CAPTURE_ORDERS: ${{ runner.temp }}/gwork-orders-a.json
+        run: |
+          pnpm --filter @gwork/procurement-mcp exec node --test test/dsh.test.mjs
+          uv run --project skills/procurement-report --frozen --python 3.12.14 python skills/procurement-report/report.py \
+            --input tests/fixtures/procurement/orders-input.xlsx \
+            --authorized "$GWORK_CAPTURE_ORDERS" \
+            --policy tests/fixtures/procurement/policy.json \
+            --out "${RUNNER_TEMP}/gwork-procurement-report"

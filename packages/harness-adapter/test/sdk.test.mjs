@@ -6,21 +6,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { DshPocRun } from "../dist/poc.js";
+import { fixtureReply, writeReply } from "./fixtures/messages.mjs";
 
 const runtimeName = "deepseek-harness-sdk-runtime";
 const firstPrompt = "GWork synthetic prior user message";
-const fixtureReply = "GWork synthetic model reply";
-
-function writeReply(response) {
-  const frames = [
-    ["message_start", { message: { id: "gwork-fixture", model: "deepseek-v4-pro", usage: { input_tokens: 5, output_tokens: 0 } } }],
-    ["content_block_start", { index: 0, content_block: { type: "text", text: fixtureReply } }],
-    ["content_block_stop", { index: 0 }],
-    ["message_delta", { delta: { stop_reason: "end_turn" }, usage: { output_tokens: 3 } }],
-    ["message_stop", {}],
-  ];
-  response.end(frames.map(([type, fields]) => `event: ${type}\ndata: ${JSON.stringify({ type, ...fields })}\n\n`).join(""));
-}
 
 async function modelFixture(t, { hold = false } = {}) {
   const requests = [];
@@ -126,7 +115,7 @@ test("official SDK forwards an approval request and commits a rejection", { time
     }],
   }]));
   const rejectedTools = [];
-  const run = new DshPocRun({ ...options, approvalFixturePatch: patch }, "gwork-approval");
+  const run = new DshPocRun({ ...options, fixturePatch: patch }, "gwork-approval");
   try {
     await run.open((toolName) => rejectedTools.push(toolName));
     const result = await run.prompt("GWork synthetic approval probe");

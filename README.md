@@ -25,3 +25,7 @@ GWORK_SDK_SOAK=1 pnpm --filter @gwork/harness-adapter test
 ```
 
 功能证据及待验收范围见 [SDK 验证记录](docs/runbooks/sdk-poc.md)。三页功能与交互见 [工作台设计](docs/product/workspace.md)。
+
+## 本机合成采购验收
+
+使用官方 DSH、回环地址模型 fixture 和真实的只读 MCP 协议验证授权订单，再生成可编辑的 XLSX 和 PPTX。参见 [合成采购 POC](docs/runbooks/procurement-poc.md)。
