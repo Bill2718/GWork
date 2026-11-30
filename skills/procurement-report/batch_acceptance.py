@@ -147,6 +147,18 @@ def assert_artifact_content(path, kind, expected_ids):
     return {"passed": True, "expectedRiskRows": len(expected_ids), "matchedRiskIds": len(actual)}
 
 
+def assert_rendered_content(path, expected_ids):
+    """Check expected order IDs survived LibreOffice's rendered PDF output."""
+    text = "\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
+    missing = sorted(order_id for order_id in expected_ids if order_id not in text)
+    if missing:
+        raise AssertionError(
+            f"rendered output lost {len(missing)} expected order IDs in {path.name}"
+        )
+    return {"passed": True, "expectedRiskRows": len(expected_ids),
+            "matchedRiskIds": len(expected_ids)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path, help="New output directory")
@@ -217,6 +229,10 @@ def main():
                 converted = open_with_libreoffice(
                     args.soffice, source, validation_dir / "opened", validation_dir / "profile", env,
                 )
+                rendered_content_assertion = assert_rendered_content(
+                    validation_dir / "opened" / f"{source.stem}.pdf",
+                    workload_data["expectedRiskIds"],
+                )
                 content_assertion = assert_artifact_content(
                     source, source.suffix.lower(), workload_data["expectedRiskIds"],
                 )
@@ -232,6 +248,7 @@ def main():
                     "sha256": sha256(source),
                     "openedByLibreOffice": True,
                     **converted,
+                    "renderedContentAssertion": rendered_content_assertion,
                 })
         base["artifactCount"] = len(base["items"])
         base["openedCount"] = sum(item["openedByLibreOffice"] for item in base["items"])

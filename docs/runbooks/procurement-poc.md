@@ -34,4 +34,6 @@ uv run --project skills/procurement-report --frozen --python 3.12.14 python skil
 
 2026-12-01 Microsoft Office/Preview 原生抽样：Excel 打开 0 条和 1 条风险行的 XLSX 各 1 份（2/2）；Word 打开 100 行 DOCX 1 份（1/1，整页缩放检查首页统计和 6 列完整，末页覆盖最后记录及数据范围说明；Word 显示 3 页，LibreOffice 为 4 页）；PowerPoint 打开 100 行 PPTX 1 份（15 张）；Preview 打开同组 PDF 1 份（5 页）。抽查文件仅为合成产物，未修改或保存。该样本仅证明代表文件可由当前本机应用打开，不足以计算 Office 原生打开率或全 100 份内容正确率；DOCX 跨渲染器分页差异仍需评估。
 
+2026-12-01 扩展 T09 合成回归：`batch_acceptance.py` 在源文件内容断言之外，新增 LibreOffice 渲染 PDF 的订单 ID 全量文本断言。命令 `uv run --project skills/procurement-report --frozen --python 3.12.14 python skills/procurement-report/batch_acceptance.py --out /tmp/gwork-t09-render-20261201-a` 生成 100 份文件（DOCX/XLSX/PPTX/PDF 各 25）；LibreOffice 26.2.2.2 转换 100/100，源文件断言 100/100，渲染 PDF 文本断言 100/100。逐项结果及 SHA-256 在 `/tmp/gwork-t09-render-20261201-a/acceptance.json`。该文本断言可发现预期订单 ID 在转换结果中缺失，不能证明视觉布局正确或目标 Office 原生打开；T09 仍未通过，Word 与 LibreOffice 的 3/4 页差异也尚未做同文件逐页视觉比较。
+
 本轮用固定本机模型响应验证 SDK 接口，制度数据由固定 fixture 提供。模型质量、多模型路由、WeKnora 真实检索与 ACL、Microsoft Office 批量可用率和企业准入进入对应后续验证。
