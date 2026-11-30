@@ -48,6 +48,8 @@ export class DshPocRun {
         DEEPSEEK_API_KEY: "gwork-synthetic-fixture",
         DEEPSEEK_BASE_URL: `http://127.0.0.1:${options.fixturePort}`,
         DSH_TELEMETRY_DISABLED: "1",
+        // Map the locked native binding from its package, so the workspace can be noexec.
+        NARB_DISABLE_NATIVE_CACHE: "1",
       },
       requestTimeoutMs: 15_000,
     });

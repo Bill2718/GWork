@@ -20,3 +20,10 @@
 SDK 的 `session/prompt` 适合输入文字，不进入原生 slash 命令分发。读取已提交会话使用 `session/resume`。0.2.2-rc.5 没有独立的 per-session close 或 prompt-cancel。进程级关闭由 SDK 等待实际 CLI 退出。隔离平台还需验证整个运行环境的撤销、销毁与资源回收。
 
 POC 保证模型请求只面向本机合成服务，并在模型请求中断言工具列表为空。常驻 shell、文件和目录工具通过 [POC patch](../../profiles/cloud/sdk-poc.patch.yml) 禁用。外部沙箱、真实模型许可、审批超时与企业授权需要独立验收。POC 命令及数据入口见仓库 README。
+
+## 2026-11-30 执行记录
+
+- macOS arm64，Node 24.14.1，pnpm 10.33.0。冻结 lockfile 安装、lint、typecheck、三项 SDK 集成测试和 200 次合成生命周期检查全部通过。
+- 审计初次发现 4 高危和 6 中危。锁定修复后的同一主版本依赖，复跑测试与 `pnpm audit --prod`，结果为 0 项告警。OpenTelemetry API 固定为与同组依赖兼容的 1.9.1。
+- 第三方清单保存在本地 `.poc`。可通过 `pnpm licenses list --prod --json` 与 `pnpm dlx @cyclonedx/cdxgen@12.9.3 -t pnpm --no-install-deps` 重新生成。此次生成 CycloneDX 1.7 SBOM，含 688 个组件。镜像扫描和发布签名属于 G1/G3 的供应链验收。
+- [受限 Linux 容器验证和 G1 门槛](runtime-isolation.md)

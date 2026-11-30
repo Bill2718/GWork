@@ -1,0 +1,15 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!packages/
+!packages/harness-adapter/
+!packages/harness-adapter/package.json
+!packages/harness-adapter/tsconfig.json
+!packages/harness-adapter/src/
+!packages/harness-adapter/src/**
+!packages/harness-adapter/test/
+!packages/harness-adapter/test/**
+!profiles/
+!profiles/cloud/
+!profiles/cloud/sdk-poc.patch.yml
