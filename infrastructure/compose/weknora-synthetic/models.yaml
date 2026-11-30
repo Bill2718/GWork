@@ -1,0 +1,12 @@
+builtin_models:
+  - id: gwork-synthetic-embedding
+    name: gwork-synthetic-embedding
+    type: Embedding
+    source: remote
+    is_default: true
+    parameters:
+      base_url: http://embeddings:9200/v1
+      api_key: gwork-embedding-fixture
+      provider: openai
+      embedding_parameters:
+        dimension: 1536

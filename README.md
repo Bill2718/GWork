@@ -29,3 +29,6 @@ GWORK_SDK_SOAK=1 pnpm --filter @gwork/harness-adapter test
 ## 本机合成采购验收
 
 使用官方 DSH、回环地址模型 fixture 和真实的只读 MCP 协议验证授权订单，再生成可编辑的 XLSX 和 PPTX。参见 [合成采购 POC](docs/runbooks/procurement-poc.md)。
+
+- [Higress 三路合成模型与 DSH 流式验证](docs/runbooks/higress-synthetic.md)
+- [WeKnora 双空间知识检索与权限验证](docs/runbooks/weknora-synthetic.md)

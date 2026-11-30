@@ -1,0 +1,74 @@
+name: gwork-weknora-synthetic
+services:
+  app:
+    image: wechatopenai/weknora-app:v0.9.1@sha256:66f26e5349b41acb7c683c32c3bd066121b6b931008b66c2f92304f51d84b426
+    environment:
+      GIN_MODE: release
+      LOG_LEVEL: info
+      DB_DRIVER: postgres
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: gwork
+      DB_NAME: gwork
+      DB_PASSWORD: ${GWORK_WEKNORA_DB_PASSWORD:?Set a disposable local database password}
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${GWORK_WEKNORA_REDIS_PASSWORD:?Set a disposable local Redis password}
+      JWT_SECRET: ${GWORK_WEKNORA_JWT_SECRET:?Set a disposable local JWT secret}
+      SYSTEM_AES_KEY: ${GWORK_WEKNORA_AES_KEY:?Set a disposable 32-character AES key}
+      SYSTEM_SIGNING_KEY: ${GWORK_WEKNORA_SIGNING_KEY:?Set a disposable local signing key}
+      RETRIEVE_DRIVER: postgres
+      STORAGE_TYPE: local
+      LOCAL_STORAGE_BASE_DIR: /data/files
+      DOCKER_INSIDE: "true"
+      WEKNORA_SANDBOX_DOCKER_ENABLED: "false"
+      WEKNORA_TENANT_ENABLE_CROSS_TENANT_ACCESS: "false"
+      OLLAMA_OPTIONAL: "true"
+      OLLAMA_BASE_URL: http://embeddings:9200
+      SSRF_WHITELIST_EXTRA: embeddings
+      SSRF_DNS_WHITELIST_ONLY: "true"
+      BUILTIN_MODELS_CONFIG: /app/config/gwork-fixture-models.yaml
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - app-files:/data/files
+      - ./models.yaml:/app/config/gwork-fixture-models.yaml:ro
+    networks: [synthetic]
+  postgres:
+    image: paradedb/paradedb:v0.25.11-pg17@sha256:78d65750f0f88a56548526201bcab9910f83b90fe929cdbf979890f3f80b0f95
+    environment:
+      POSTGRES_USER: gwork
+      POSTGRES_DB: gwork
+      POSTGRES_PASSWORD: ${GWORK_WEKNORA_DB_PASSWORD:?Set a disposable local database password}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "gwork", "-d", "gwork"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    networks: [synthetic]
+  redis:
+    image: redis:7.0-alpine@sha256:c9d92d840fd011c908f040592857c724ae6d877f2aba5c40ad963276507386b2
+    command: ["redis-server", "--requirepass", "${GWORK_WEKNORA_REDIS_PASSWORD:?Set a disposable local Redis password}"]
+    networks: [synthetic]
+  embeddings:
+    image: node:24.14.1-bookworm-slim@sha256:b506e7321f176aae77317f99d67a24b272c1f09f1d10f1761f2773447d8da26c
+    command: ["node", "/embeddings.mjs"]
+    volumes:
+      - ./embeddings.mjs:/embeddings.mjs:ro
+      - ./probe.mjs:/probe.mjs:ro
+      - ../../../tests/fixtures/procurement/policy.md:/policy.md:ro
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [synthetic]
+volumes:
+  app-files:
+  postgres-data:
+networks:
+  synthetic:
+    internal: true

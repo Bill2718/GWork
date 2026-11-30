@@ -27,5 +27,10 @@
     "tag": "v2.2.6",
     "commit": "1fef633553462434ccafad94a6ef35d2b367450f",
     "image": "higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/all-in-one:2.2.6@sha256:3e7de95ac088a0c86a78b9dd236e9cd1e970163f25a6c092ab4589c993073b87"
+  },
+  "weknoraCandidate": {
+    "tag": "v0.9.1",
+    "commit": "71c32af9273482e0dad013d0e3bea2f4d719516c",
+    "image": "wechatopenai/weknora-app:v0.9.1@sha256:66f26e5349b41acb7c683c32c3bd066121b6b931008b66c2f92304f51d84b426"
   }
 }
