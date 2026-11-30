@@ -30,7 +30,7 @@
 | A01 DSH/SDK | rc.5 本机全套回归通过；rc.4 类型检查、7 项 SDK 与 2 项 MCP 测试通过；本次修复后 rc.5 200/200 合成运行通过 | 进行中；补齐 rc.4 完整 Adapter/安全回归与兼容矩阵 |
 | A02 隔离 | Linux runc 容器冒烟及本机双容器、microVM 验证已记录；本机没有 gVisor/Kata | 阻断；需独立 Linux gVisor/Kata 或已验收企业 VM，完成 T07/T12 与销毁证据 |
 | I01 Higress | 三路合成 Messages SSE 验证；当前无运行中的本机 Higress 或真实模型路由 | 阻断 T11；配置获准的三模型路由后执行同一工具任务集并量化成功率、延迟、成本 |
-| I02 WeKnora | v0.9.1 双用户合成测试 10 次跨范围请求均拒绝；新建服务端 `@gwork/weknora-adapter` POC，9 个 fake HTTP 回归覆盖双主体 list/search/read/download、授权过滤、短期凭证及失败关闭 | 进行中；接入 NestJS SSO/持久 ResourceBinding/密钥解析器，并用两个 GWork 身份对真实 WeKnora 完成 T05 |
+| I02 WeKnora | v0.9.1 双用户原生测试 10 次跨范围请求拒绝；`@gwork/weknora-adapter` 有 9 个 fake HTTP 回归，另通过固定 WeKnora v0.9.1 REST 的双用户集成探针，覆盖 list/search/read/download、租户级 retrieve key、signed principal 传递和越权拒绝 | 进行中；接入 NestJS SSO、持久 ResourceBinding/RBAC 与生产密钥解析器，再以两个 GWork 身份完成完整 T05 |
 | I03 只读 MCP | 合成采购 MCP 授权测试及 DSH 调用测试通过（2 项） | 合成验证完成；接企业 API 和双身份越权验收仍待办 |
 | O01 文件产物 | 合成采购流程产出文件的验证见采购 POC 记录 | T09 未完成；累计 ≥100 个真实 DOCX/XLSX/PPTX/PDF 并检查原生打开率及版本保护 |
 | S01 安全 | 威胁模型已建立，生命周期新增失败关闭回归通过 | 未完成；依赖 T07/T08/T14 及独立安全复核 |
@@ -44,5 +44,6 @@
 - 安全工程师已修复初始化/恢复失败清理与重复 `open()` 竞态，并在 rc.5 验证。
 - 沙箱工程师已复测本机隔离；OpenSandbox 强隔离准入需独立 Linux 环境。
 - Higress 与 WeKnora 核查确认真实模型路由、授权用户会话及 GWork ACL 代理未就绪，T11/T05 保持阻断。
-- WeKnora 服务端适配器已完成合成契约 POC；真实 SSO 接入、ResourceBinding 持久实现、tenant key/signed-token 配置与真实双身份回归仍待办。
+- WeKnora 服务端适配器已完成合成契约 POC；企业 SSO 接入、ResourceBinding 持久实现、生产密钥托管和企业双身份 T05 仍待办。
+- GWork adapter 已通过隔离 WeKnora v0.9.1 synthetic compose 双租户集成；策略主体和授权映射仍由内存测试 fixture 提供，不是企业 SSO 或持久权限验收。运行命令与限制见 [WeKnora runbook](../runbooks/weknora-synthetic.md)。
 - 产品和测试角色已完成首轮范围核查。实际实现和验收按依赖接续分派。
