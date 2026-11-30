@@ -248,4 +248,4 @@ for (const actor of actors) {
     method: "DELETE",
   });
 }
-console.log("GWork adapter proxy passed against pinned WeKnora v0.9.1 with two synthetic projects");
+console.log("GWork adapter proxy passed against the configured WeKnora image with two synthetic projects");
