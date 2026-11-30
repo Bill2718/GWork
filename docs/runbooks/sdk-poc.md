@@ -39,7 +39,7 @@ POC 保证模型请求只面向本机合成服务，并在模型请求中断言�
 
 ## 相邻版本兼容检查
 
-2026-12-01 在独立 macOS arm64 目录以同版 CLI 和 SDK 0.2.2-rc.4 运行类型检查、SDK 测试与只读 MCP 测试。类型检查通过，SDK 7 项、MCP 2 项通过，覆盖会话恢复、审批和超时停止。200 次运行测试未在 rc.4 执行。当前结果属于本机合成服务验证，T13 仍需其他运行环境及完整安全回归。
+2026-12-01 在独立 macOS arm64 目录用 rc.4 CLI/SDK，npm dist.integrity 与版本清单一致。Harness Adapter TypeScript 检查通过；全套 11 项集成测试启用长测后通过（10 项常规用例 + 200/200 soak），覆盖会话恢复、Approval allow/reject/cancel、关闭撤销、等待超时/迟到同意及并行进程隔离。验证使用本机合成服务。
 
 - rc.4 tag commit `3f321d32bfe382212a8ed8785c1d47a5a300aa23`
 - CLI 完整性 `sha512-DRJaTWIk4ObkDOHxld+XjFgHdKzX5UApE7PjzE/Espy44m1fT4pY7LRJCMDCFD+ArIJ+Gwl1FL9g1/UlMwNvpw==`
@@ -53,4 +53,4 @@ POC 保证模型请求只面向本机合成服务，并在模型请求中断言�
 - `GWORK_SDK_SOAK=1 pnpm --filter @gwork/harness-adapter test`：11 项通过，200/200 次合成生命周期检查成功，0 失败。
 - 新增真实 SDK 回归覆盖初始化超时后关闭、恢复不存在会话后关闭、重复/并发 `open()` 不替换审批处理器。
 
-该证据覆盖本机受限 POC 生命周期，不验证父子进程树销毁、OpenSandbox、T07/T12 或真实模型。rc.4 的相邻版本检查没有运行 200 次 soak；T13 仍未完成全部 Adapter 契约与安全回归。
+该证据覆盖本机受限 POC 生命周期，不验证父子进程树销毁、OpenSandbox、T07/T12 或真实模型。rc.4 的同 integrity Adapter/生命周期回归及 200/200 soak 通过，但临时未锁定的 rc.4 依赖解析曾报告 4 项 high、6 项 moderate（undici）及 OpenTelemetry peer 版本不匹配；不能据此归因于 rc.4 发布本身。复核时在独立临时 lockfile 中复用仓库四条 overrides，最终为 undici 8.12.2、OpenTelemetry API 1.9.1；`pnpm audit --prod --audit-level=high` 报告 `No known vulnerabilities found`。临时 lockfile SHA256 为 `a137fae10d64c696d24234af3c9f22b02316039f3ba8fc97e342cb45fb727b5b`，它是当前 registry 下新生成的解析结果，不是上游原始锁文件。由此，rc.4/rc.5 相邻版本 Adapter 契约与安全用例在本机合成环境通过，T13 本地 POC 验收完成；不代表其它运行环境、安全签字或 G1 准入。
