@@ -174,7 +174,7 @@ th,td{padding:10px 8px;border-bottom:1px solid var(--line)}th{background:#edf1f8
           <span class="fixture-run-id">合成 Run：<code id="fixture-run-id">demo-run-006</code></span>
         </div>
         <p class="fixture-banner">设计预览 · 合成数据。切换场景只演示界面，不会创建真实任务或调用工具。</p>
-        <p class="fixture-feedback" id="run-feedback" role="status" aria-live="polite"></p>
+        <p class="fixture-feedback" id="run-feedback" role="status" aria-live="polite" tabindex="-1"></p>
         <div class="fixture-panel" id="approval-panel" hidden>
           <h3>待审批：读取采购订单摘要</h3>
           <p>合成调用 · 申请者：示例用户 · 有效期：样例信息，非真实审批期限</p>
@@ -424,17 +424,20 @@ th,td{padding:10px 8px;border-bottom:1px solid var(--line)}th{background:#edf1f8
       fixture.scenario = "RUNNING";
       runScenario.value = "RUNNING";
       renderRunFixture(messages[decision]);
+      runFeedback.focus();
     });
   }
   stopButton.addEventListener("click", () => {
     fixture.scenario = "CANCELLING";
     fixture.stop = "PENDING";
     renderRunFixture("正在停止；只有运行环境确认退出后才显示已停止。");
+    runFeedback.focus();
   });
   confirmStopButton.addEventListener("click", () => {
     fixture.scenario = "CANCELLED";
     fixture.stop = "ACCEPTED";
     renderRunFixture("运行环境确认退出；合成 Run 已停止。");
+    runFeedback.focus();
   });
   unconfirmedStopButton.addEventListener("click", () => {
     fixture.stop = "UNCONFIRMED";
