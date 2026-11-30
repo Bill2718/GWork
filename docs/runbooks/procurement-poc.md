@@ -32,6 +32,6 @@ uv run --project skills/procurement-report --frozen --python 3.12.14 python skil
 
 应用输出为 `$working_dir/report-v1` 中的四种文件和清单。测试同时核对两种身份的结果、原件哈希、四种文件的解析与拒绝覆盖。批量验收命令生成 25 组版本号不同的合成产物，覆盖 0/1/5/20/100 条风险行，各 5 组，并对 XLSX/PPTX/DOCX/PDF 逐份进行内容断言；随后使用 LibreOffice 转换四种格式、由 pypdf 回读转换结果。2026-12-01 本机结果：LibreOffice 26.2.2.2，100/100 成功、0 失败，全部 100 份内容断言通过。100 行样本转换后 XLSX 1 页、PPTX 15 页、DOCX 4 页、PDF 5 页；20 行样本 PPTX 3 页、PDF 2 页。`acceptance.json` 记录每个文件的 SHA-256、工作负载及结果。该结果证明本机合成产物在 LibreOffice 中可打开/转换，不代表 Microsoft Office 原生兼容性或生产验收。已通过 LibreOffice 渲染 DOCX/PDF 单份样本；在本机调用 DOCX 渲染器时设 `FONTCONFIG_FILE=/opt/homebrew/etc/fonts/fonts.conf`，否则捆绑 LibreOffice 找不到系统字体配置。T09 仍未完成：需在目标 Office/阅读器矩阵测量原生打开率并进行用户内容核对。Excel 输入 SHA-256 为 `ece6adad292c481ff02c001dd9b197fb0eed1fe4b1868a7ae43577ae41564e44`。
 
-2026-12-01 Microsoft Office/Preview 原生抽样：Excel 打开 0 条和 1 条风险行的 XLSX 各 1 份（2/2）；Word 打开 100 行 DOCX 1 份（1/1，Word 显示 3 页，LibreOffice 为 4 页）；PowerPoint 打开 100 行 PPTX 1 份（15 张）；Preview 打开同组 PDF 1 份（5 页）。抽查文件仅为合成产物，未修改或保存。该样本仅证明代表文件可由当前本机应用打开，不足以计算 Office 原生打开率，也未完成全页人工内容核对；DOCX 跨渲染器分页差异仍需评估。
+2026-12-01 Microsoft Office/Preview 原生抽样：Excel 打开 0 条和 1 条风险行的 XLSX 各 1 份（2/2）；Word 打开 100 行 DOCX 1 份（1/1，整页缩放检查首页统计和 6 列完整，末页覆盖最后记录及数据范围说明；Word 显示 3 页，LibreOffice 为 4 页）；PowerPoint 打开 100 行 PPTX 1 份（15 张）；Preview 打开同组 PDF 1 份（5 页）。抽查文件仅为合成产物，未修改或保存。该样本仅证明代表文件可由当前本机应用打开，不足以计算 Office 原生打开率或全 100 份内容正确率；DOCX 跨渲染器分页差异仍需评估。
 
 本轮用固定本机模型响应验证 SDK 接口，制度数据由固定 fixture 提供。模型质量、多模型路由、WeKnora 真实检索与 ACL、Microsoft Office 批量可用率和企业准入进入对应后续验证。

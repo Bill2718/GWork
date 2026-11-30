@@ -54,3 +54,22 @@ POC 保证模型请求只面向本机合成服务，并在模型请求中断言�
 - 新增真实 SDK 回归覆盖初始化超时后关闭、恢复不存在会话后关闭、重复/并发 `open()` 不替换审批处理器。
 
 该证据覆盖本机受限 POC 生命周期，不验证父子进程树销毁、OpenSandbox、T07/T12 或真实模型。rc.4 的同 integrity Adapter/生命周期回归及 200/200 soak 通过，但临时未锁定的 rc.4 依赖解析曾报告 4 项 high、6 项 moderate（undici）及 OpenTelemetry peer 版本不匹配；不能据此归因于 rc.4 发布本身。复核时在独立临时 lockfile 中复用仓库四条 overrides，最终为 undici 8.12.2、OpenTelemetry API 1.9.1；`pnpm audit --prod --audit-level=high` 报告 `No known vulnerabilities found`。临时 lockfile SHA256 为 `a137fae10d64c696d24234af3c9f22b02316039f3ba8fc97e342cb45fb727b5b`，它是当前 registry 下新生成的解析结果，不是上游原始锁文件。由此，rc.4/rc.5 相邻版本 Adapter 契约与安全用例在本机合成环境通过，T13 本地 POC 验收完成；不代表其它运行环境、安全签字或 G1 准入。
+
+## 2026-12-01 T14 依赖与许可证刷新
+
+macOS arm64，Node 24.14.1、pnpm 10.33.0、uv 0.12.10；仓库根目录执行以下命令，报告保存在被 `.gitignore` 排除的 `.poc/t14-refresh/`，不纳入版本控制：
+
+```sh
+mkdir -p .poc/t14-refresh
+shasum -a 256 pnpm-lock.yaml skills/procurement-report/uv.lock
+pnpm audit --prod --json > .poc/t14-refresh/pnpm-audit.json
+uv audit --project skills/procurement-report --locked > .poc/t14-refresh/uv-audit.txt 2>&1
+pnpm licenses list --prod --json > .poc/t14-refresh/licenses.json
+env -u NODE_PATH pnpm dlx @cyclonedx/cdxgen@12.9.3 -t pnpm --no-install-deps -o .poc/t14-refresh/sbom.cdx.json
+docker sbom version
+docker image ls --digests
+```
+
+锁文件摘要：`pnpm-lock.yaml` SHA-256 `6a18ecdb1cd1ef5afb9fa61254bcbd9f0457f442ff322a16611c574edd864b6b`；`skills/procurement-report/uv.lock` SHA-256 `bf1f784d24a5a84eefffa05448f7c106cc5367a19bf31fb0ef8191e274a304c6`。pnpm 生产依赖审计为 0 项已知漏洞；uv 锁定的 11 个包为 0 项已知漏洞。CycloneDX 1.7 SBOM 有 740 个组件，包含开发依赖；生产许可证报告有 12 类，无标记为 unknown 的项目。LGPL-3.0-or-later 的 `@img/sharp-libvips-darwin-arm64@1.3.4` 与 MPL-2.0 的三个 `@deepseek-ai/libreoffice-kit@0.2.3` 包需法务评估实际分发义务。报告经常见密钥模式扫描未命中，但这不能证明排除所有敏感内容。
+
+Docker SBOM CLI 为 docker-sbom 0.6.0 / Syft 0.43.0；本轮仅核验本机工具和镜像 digest，没有对镜像执行漏洞扫描，也没有签名或备份恢复演练。Node/Higress/WeKnora/PostgreSQL/Redis 等固定镜像仍需完整镜像漏洞与许可证检查。故 T14 仍开放；0 已知依赖漏洞结果只针对本次锁文件和扫描时点，不代表全仓库、镜像或后续更新安全。
