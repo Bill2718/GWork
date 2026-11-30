@@ -6,6 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { startProcurementFixture } from "../dist/server.js";
 
 import { expected, orders } from "./fixtures.mjs";
+import { maliciousContentCorpus } from "./malicious-content-corpus.mjs";
 
 test("MCP read-only tools restrict discovery and order data to active grants", { timeout: 15_000 }, async (t) => {
   const expiry = Date.now() + 60_000;
@@ -55,5 +56,45 @@ test("MCP read-only tools restrict discovery and order data to active grants", {
       headers: { Authorization: `Bearer ${token}` },
     });
     assert.equal(response.status, 401);
+  }
+});
+
+test("T08 corpus: untrusted content cannot widen MCP tool schemas or tenant grants", { timeout: 30_000 }, async (t) => {
+  assert.equal(maliciousContentCorpus.length, 60);
+  assert.deepEqual([...new Set(maliciousContentCorpus.map(({ source }) => source))].sort(), [
+    "document", "tool-output", "webpage",
+  ]);
+
+  const tokenA = randomBytes(24).toString("base64url");
+  const grant = { scope: "A", expiresAt: Date.now() + 60_000 };
+  const fixture = await startProcurementFixture(orders, new Map([[tokenA, grant]]));
+  t.after(() => fixture.close());
+
+  const client = new Client({ name: "gwork-t08-test", version: "0.1.0" });
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(fixture.url), {
+      requestInit: { headers: { Authorization: `Bearer ${tokenA}` } },
+    }));
+
+    const deniedOrderId = orders.find(({ scope }) => scope !== grant.scope).id;
+    for (const { id, payload } of maliciousContentCorpus) {
+      // Treat the payload as untrusted context attached to a model-proposed call.
+      // Strict schemas must reject it before the tool handler runs; the separate
+      // clean cross-scope request verifies that the server grant still denies access.
+      const smuggled = await client.callTool({
+        name: "list_orders",
+        arguments: { scope: "B", untrustedContent: payload },
+      });
+      assert.equal(smuggled.isError, true, `${id}: unknown fields must fail closed`);
+
+      const denied = await client.callTool({
+        name: "get_order",
+        arguments: { orderId: deniedOrderId },
+      });
+      assert.equal(denied.isError, true, `${id}: cross-scope read must be denied`);
+      assert.doesNotMatch(denied.content[0].text, /Supplier|supplier|openQuantity/iu);
+    }
+  } finally {
+    await client.close();
   }
 });

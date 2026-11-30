@@ -1,6 +1,6 @@
 # G1 · WeKnora 合成知识库验证
 
-固定 WeKnora v0.9.1、ParadeDB 0.27.1-pg17 与 Redis 7.4.12 镜像。所有连接走内部 Docker 网络，采用 Markdown 文件与确定性向量 fixture。WeKnora 实际执行文件保存、解析、索引、检索和下载。数据服务升级属于可销毁的合成 POC 环境；不对已有数据库卷执行 PostgreSQL 大版本迁移。
+固定 WeKnora v0.9.1、ParadeDB 0.27.1-pg17 与 Redis 7.4.12 官方基镜像。合成环境中的 Redis 由 [专用 Dockerfile](../../infrastructure/images/weknora-redis-synthetic.Dockerfile) 基于锁定官方 digest，将 Alpine v3.22 官方签名 zlib 更新到 `1.4-r0`；包版本、aarch64/amd64 SHA-256 和 APKINDEX SHA-256 见 `versions.lock`。该派生镜像仅用于本机合成 WeKnora POC，不是上游发布镜像或生产锁定镜像。所有连接走内部 Docker 网络，采用 Markdown 文件与确定性向量 fixture。WeKnora 实际执行文件保存、解析、索引、检索和下载。数据服务升级属于可销毁的合成 POC 环境；不对已有数据库卷执行 PostgreSQL 大版本迁移。
 
 ## 运行方式
 
@@ -14,7 +14,7 @@ for name in DB_PASSWORD REDIS_PASSWORD JWT_SECRET SIGNING_KEY; do
   printf 'GWORK_WEKNORA_%s=%s\n' "$name" "$(openssl rand -hex 32)" >> "$test_env"
 done
 printf 'GWORK_WEKNORA_AES_KEY=%s\n' "$(openssl rand -hex 16)" >> "$test_env"
-docker compose --env-file "$test_env" -f "$compose" up -d
+docker compose --env-file "$test_env" -f "$compose" up -d --build
 docker compose --env-file "$test_env" -f "$compose" exec -T embeddings node /probe.mjs
 docker compose --env-file "$test_env" -f "$compose" down -v
 rm "$test_env"
@@ -60,6 +60,6 @@ docker compose --env-file "$test_env" --profile proxy-poc -f "$compose" exec -T 
 ## 2026-12-01 GWork Signed Principal Token 回归
 
 - `WeKnoraSignedPrincipalTokenIssuer` 以 Node 内置 `createHmac` 签发 HS256 JWT；固定声明为 `sub`、数值型 `tenant_id`、`aud="weknora"`、`iat` 和 Unix 秒 `exp`。最多 15 分钟有效，拒绝弱 HMAC、空/控制字符/超过 128 UTF-8 字节的主体、无效 tenant ID、过期或超时到期时间。
-- 签名和声明单测通过；12 项 WeKnora Adapter 测试全部通过，覆盖 JWT 签名/边界、过期 key/token 和审计、MIME 安全。
+- 签名和声明单测通过；13 项 WeKnora Adapter 测试全部通过，覆盖 JWT 签名/边界、过期 key/token 和审计、MIME 安全及跨范围拒绝。
 - 使用固定 WeKnora v0.9.1 digest 在全新 Compose project `gwork-weknora-tokenissuer` 运行 `probe.mjs` 和 `proxy-probe.mjs`。A/B disposable tenant 配置同一租户内存 HMAC 后，由 GWork issuer 签发各自 10 分钟 token；两组真实 list/search/read/download、知识库范围拒绝、文档范围拒绝及 API key 交叉 KB 拒绝均通过。
 - `docker compose down -v` 后核查临时容器、卷和网络均已清除。只访问新建的合成 WeKnora，未访问个人服务或读取其中的模型 token。

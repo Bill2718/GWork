@@ -51,7 +51,10 @@ services:
       retries: 20
     networks: [synthetic]
   redis:
-    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    image: gwork-weknora-redis-synthetic:7.4.12-zlib1.4-r0
+    build:
+      context: ../../..
+      dockerfile: infrastructure/images/weknora-redis-synthetic.Dockerfile
     command: ["redis-server", "--requirepass", "${GWORK_WEKNORA_REDIS_PASSWORD:?Set a disposable local Redis password}"]
     networks: [synthetic]
   embeddings:

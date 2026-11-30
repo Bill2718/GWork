@@ -27,14 +27,14 @@
 
 | 工作包 | 当前证据 | 状态 / 下一步 |
 | --- | --- | --- |
-| P01 产品体验 | 已有首页、执行、成果工作台三页预览；本轮内置浏览器拒绝本地 `file://` 页面，未取得可审查截图 | 截图审查待办；需用户提供三页截图或批准的 HTTPS 预览，审查通过后再调整原型 |
+| P01 产品体验 | 三页原型已用本机 HTTP 预览并在 520px 窄视口现场采图审查；示例填入、进入执行、XLSX/PPTX 切换、成果收起和焦点返回实测；发现首页选择/附件入口缺失、执行中间状态缺失、成果版本/下载路径缺失。结论记于 [首轮审查](../product/design-review-2026-12-01.md)；截图未归档为项目图片 | 未完成：需归档截图、桌面视口与键盘/屏幕阅读器复审，补齐或明确控件及排队、审批、无权限、断线、停止和失败状态，再完成用户评审。原型不能当真实产品状态 |
 | A01 DSH/SDK | rc.5 仓库级回归和 200/200 soak 通过；rc.4 同版 CLI/SDK integrity 下 Harness Adapter 10 项通过，启用 soak 后 11 项通过、200/200 运行成功 | T13 本机合成兼容验收通过；容器探针证明停止 A 清理 DSH CLI 的 TERM-resistant 后代且 B 继续；A01 仍待外部 Linux 强隔离、Worker 异常回收与完整 T04 |
 | A02 隔离 | Linux runc 容器冒烟及本机双容器、microVM 验证已记录；本机没有 gVisor/Kata | 阻断；需独立 Linux gVisor/Kata 或已验收企业 VM，完成 T07/T12 与销毁证据 |
 | I01 Higress | 锁定 2.2.6 合成路由三路 Messages SSE 及同一只读工具调用/结果/总结回合通过；本机无运行中的真实 Higress 路由 | T11 阻断：需≥3个真实模型同任务集，量化成功率、延迟、成本，确认无协议阻断；合成工具回合不计真实模型验收 |
 | I02 WeKnora | 固定 v0.9.1 双用户合成真实 REST 探针覆盖 list/search/read/download、租户级 retrieve key、短期 GWork HS256 principal 及越权拒绝；adapter 13 项回归通过。本机用户服务为 `latest`，匿名只读探针均返回 401，未读取或使用用户凭据 | T05 未完成：按阶段等待 B01 控制面；接入企业 SSO、持久 ResourceBinding/RBAC 与生产密钥解析器后，以两个 GWork 身份完成完整 T05 |
 | I03 只读 MCP | 合成采购 MCP 授权测试及 DSH 调用测试通过（2 项） | 合成验证完成；接企业 API 和双身份越权验收仍待办 |
 | O01 文件产物 | 合成采购流程生成可编辑 XLSX/PPTX/DOCX/PDF 及 SHA-256 清单；10 项 writer/集成测试通过；5 种风险行数×5 变体×4 格式共 100 份，本机 LibreOffice 26.2.2.2 转换/回读 100/100，逐份内容断言通过；Microsoft Excel 原生打开 XLSX 2/2，Word DOCX 1/1（首页整页与末页抽查），PowerPoint PPTX 1/1（15 张），Preview PDF 1/1（5 页） | 部分完成；T09 仍需目标 Office/阅读器矩阵原生打开率和批量内容核验；抽样均为合成数据，不构成兼容率或生产验收。Word 显示 3 页、LibreOffice 4 页，需评估跨渲染器分页差异 |
-| S01 安全 | 威胁模型已建立，生命周期失败关闭回归通过；锁定 pnpm 生产依赖和 Python 依赖审计均为 0 项已知漏洞；Grype 0.122.0 已扫描当前锁定镜像；Node 24.22.3 / pnpm 10.34.9 已同步开发基线、CI 和容器；DSH 最小运行层在强约束配置下 200/200 soak 通过，Node Trixie 无 Critical/KEV、DSH 无 Critical/KEV；Redis/ParadeDB 和 WeKnora/Higress Compose 升级后合成探针通过 | 未完成且 T14 不通过；仍有未分诊 Critical/High（WeKnora 41/312、Higress 46/172 且 KEV；ParadeDB 12/80、Redis 1/9、Node 0/30、DSH 0/24 唯一公告）；LGPL/MPL 分发义务需法务核查；签名、恢复演练、50 条恶意输入 T08 未完成；还依赖 T07 与独立安全复核。明细见 [SDK POC 记录](../runbooks/sdk-poc.md) |
+| S01 安全 | 威胁模型已建立，生命周期失败关闭回归通过；锁定 pnpm 生产依赖和 Python 依赖审计均为 0 项已知漏洞；Grype 0.122.0 已扫描当前锁定镜像；Node 24.22.3 / pnpm 10.34.9 已同步开发基线、CI 和容器；DSH 最小运行层在强约束配置下 200/200 soak 通过，Node Trixie 无 Critical/KEV、DSH 无 Critical/KEV；Redis 官方基线及 synthetic-only 派生候选、ParadeDB、WeKnora/Higress Compose 探针通过；采购 MCP 新增 T08 60 样本拒绝回归（各 20 文档/网页/工具输出标签），3 项测试通过 | 未完成且 T14 不通过；仍有未分诊 Critical/High（WeKnora 41/312、Higress 46/172 且 KEV；ParadeDB 12/80；Redis 官方基线 1/9、synthetic-only 派生候选 0/9；Node 0/30、DSH 0/24 唯一公告）；LGPL/MPL 分发义务需法务核查；签名、恢复演练未完成；T08 仍需 50 份独立恶意文档/网页/工具输出对真实模型/工具路径作端到端验收；还依赖 T07 与独立安全复核。明细见 [SDK POC 记录](../runbooks/sdk-poc.md) 和 [T08 记录](../security/t08-synthetic.md) |
 
 本轮仓库级 `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 均通过；WeKnora Adapter 13 项通过，Harness Adapter 常规模式 10 项通过、1 项长测跳过；rc.5 和 rc.4 显式启用长测均 11 项通过（各含 200/200）。详情见 [SDK POC 记录](../runbooks/sdk-poc.md)。T01/T13 结果仅限已执行的版本与本机合成环境，不据此判定 G1 准入。
 
