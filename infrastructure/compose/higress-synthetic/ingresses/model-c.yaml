@@ -1,0 +1,20 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: model-c
+  namespace: higress-system
+  annotations:
+    higress.io/destination: model-c.dns
+    higress.io/exact-match-header-x-api-key: gwork-synthetic-fixture
+spec:
+  ingressClassName: higress
+  rules:
+    - http:
+        paths:
+          - path: /model-c/v1/messages
+            pathType: Exact
+            backend:
+              resource:
+                apiGroup: networking.higress.io
+                kind: McpBridge
+                name: default

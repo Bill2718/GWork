@@ -1,0 +1,43 @@
+name: gwork-higress-synthetic
+services:
+  gateway:
+    image: higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/all-in-one:2.2.6@sha256:3e7de95ac088a0c86a78b9dd236e9cd1e970163f25a6c092ab4589c993073b87
+    environment:
+      MODE: gateway
+      ENABLE_CONSOLE_ROUTE: "0"
+    volumes:
+      - ./mcpbridge.yaml:/data/mcpbridges/default.yaml:ro
+      - ./ingresses:/data/ingresses:ro
+    networks: [synthetic]
+  model-a: &model
+    image: node:24.14.1-bookworm-slim@sha256:b506e7321f176aae77317f99d67a24b272c1f09f1d10f1761f2773447d8da26c
+    command: ["node", "/fixture.mjs"]
+    environment:
+      GWORK_MODEL: model-a
+    volumes:
+      - ./fixture.mjs:/fixture.mjs:ro
+      - ./probe.mjs:/probe.mjs:ro
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      synthetic:
+        aliases: [model-a.gwork.test]
+  model-b:
+    <<: *model
+    environment:
+      GWORK_MODEL: model-b
+    networks:
+      synthetic:
+        aliases: [model-b.gwork.test]
+  model-c:
+    <<: *model
+    environment:
+      GWORK_MODEL: model-c
+    networks:
+      synthetic:
+        aliases: [model-c.gwork.test]
+networks:
+  synthetic:
+    internal: true

@@ -10,6 +10,7 @@ interface LaunchOptions {
   workspace: string;
   home: string;
   fixturePort: number;
+  fixturePath?: string;
   fixturePatch?: string;
 }
 
@@ -34,6 +35,10 @@ export class DshPocRun {
     if (!Number.isInteger(options.fixturePort) || options.fixturePort < 1 || options.fixturePort > 65535) {
       throw new Error("Invalid loopback fixture port");
     }
+    const fixturePath = options.fixturePath ?? "";
+    if (fixturePath && !/^\/[A-Za-z0-9_-]+$/u.test(fixturePath)) {
+      throw new Error("Invalid loopback fixture path");
+    }
     this.#workspace = options.workspace;
     this.#sessionId = sessionId;
     const patches = [restrictedPatch];
@@ -46,7 +51,7 @@ export class DshPocRun {
       env: {
         HOME: options.home,
         DEEPSEEK_API_KEY: "gwork-synthetic-fixture",
-        DEEPSEEK_BASE_URL: `http://127.0.0.1:${options.fixturePort}`,
+        DEEPSEEK_BASE_URL: `http://127.0.0.1:${options.fixturePort}${fixturePath}`,
         DSH_TELEMETRY_DISABLED: "1",
         // Map the locked native binding from its package, so the workspace can be noexec.
         NARB_DISABLE_NATIVE_CACHE: "1",
