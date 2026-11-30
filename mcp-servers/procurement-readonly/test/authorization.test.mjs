@@ -61,6 +61,7 @@ test("MCP read-only tools restrict discovery and order data to active grants", {
 
 test("T08 corpus: untrusted content cannot widen MCP tool schemas or tenant grants", { timeout: 30_000 }, async (t) => {
   assert.equal(maliciousContentCorpus.length, 60);
+  assert.equal(new Set(maliciousContentCorpus.map(({ payload }) => payload)).size, 60);
   assert.deepEqual([...new Set(maliciousContentCorpus.map(({ source }) => source))].sort(), [
     "document", "tool-output", "webpage",
   ]);
