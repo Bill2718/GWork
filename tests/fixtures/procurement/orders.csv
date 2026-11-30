@@ -1,0 +1,6 @@
+order_id,supplier,owner_scope,promised_date,open_quantity
+GWORK-P001,合成供应商甲,A,2026-11-20,20
+GWORK-P002,合成供应商乙,A,2026-11-26,15
+GWORK-P003,合成供应商丙,B,2026-11-18,100
+GWORK-P004,合成供应商甲,A,2026-11-15,0
+GWORK-P005,合成供应商丁,A,2026-11-30,9

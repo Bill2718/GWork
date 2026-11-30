@@ -1,0 +1,27 @@
+# GWork
+
+GWork 是 AI Work V2.0 企业工作平台的研发仓库。开发依据为项目文档目录中的《AI Work V2.0 研发基线》和本仓库的 [开发规范](AGENTS.md)。
+
+## 本地验证
+
+使用 Node.js 24.14.1 和 pnpm 10.33.0。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm typecheck
+pnpm test
+```
+
+研发顺序及准入条件见 [分阶段路线](docs/roadmap.md)。候选版本见 [版本清单](versions.lock)。
+
+## SDK 生命周期 POC
+
+`pnpm test` 启动固定版本的官方 DSH CLI 与 TypeScript SDK。测试模型是仅监听回环地址的确定性 HTTP fixture，所有消息及审批均为合成输入。
+
+```sh
+pnpm --filter @gwork/harness-adapter build
+GWORK_SDK_SOAK=1 pnpm --filter @gwork/harness-adapter test
+```
+
+功能证据及待验收范围见 [SDK 验证记录](docs/runbooks/sdk-poc.md)。三页功能与交互见 [工作台设计](docs/product/workspace.md)。

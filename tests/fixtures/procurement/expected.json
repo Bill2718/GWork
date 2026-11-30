@@ -1,0 +1,17 @@
+{
+  "asOf": "2026-11-30",
+  "policyId": "GWORK-POLICY-001",
+  "actorA": {
+    "visible": ["GWORK-P001", "GWORK-P002", "GWORK-P004", "GWORK-P005"],
+    "overdue": [
+      {"id": "GWORK-P001", "days": 10, "quantity": 20, "risk": "高风险"},
+      {"id": "GWORK-P002", "days": 4, "quantity": 15, "risk": "待跟进"}
+    ]
+  },
+  "actorB": {
+    "visible": ["GWORK-P003"],
+    "overdue": [
+      {"id": "GWORK-P003", "days": 12, "quantity": 100, "risk": "高风险"}
+    ]
+  }
+}

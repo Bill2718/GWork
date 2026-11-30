@@ -1,0 +1,14 @@
+{
+  "status": "poc-candidate",
+  "node": "24.14.1",
+  "pnpm": "10.33.0",
+  "dsh": {
+    "repository": "https://github.com/deepseek-ai/deepseek-harness",
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "cli": "@deepseek-ai/dsh@0.2.2-rc.5",
+    "cliIntegrity": "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw==",
+    "sdk": "@deepseek-ai/dsh-sdk-client@0.2.2-rc.5",
+    "sdkIntegrity": "sha512-mVgnx31VhkZ23TiaNlRLxrCtSiAtRUs1zAlJMQlbST8FcTS/uKlG9dEtnvIAXY3+gEF/bAIdHFI1s5MRrZTY3w=="
+  }
+}
