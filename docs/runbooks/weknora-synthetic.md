@@ -55,7 +55,16 @@ docker compose --env-file "$test_env" --profile proxy-poc -f "$compose" exec -T 
 
 验收结果：本轮固定镜像 `wechatopenai/weknora-app:v0.9.1` 上，原有直接 API 探针仍通过；新增 adapter 探针对 A/B 两个独立用户、租户、项目与知识库分别完成 list、search、read、download。每个租户 key 均为 `full_access=false`、仅 `retrieve`、仅本租户知识库且一小时过期；每个 external-user token 有效期 10 分钟。逐请求断言确认 adapter 同时传递了对应 tenant API key 与 signed token。对方知识库和文档的项目策略拒绝，以及租户 API key 跨知识库搜索拒绝均通过。探针断言 18 条审计事件仅记录允许/拒绝结果，不含查询文本或凭据。测试完成后销毁临时 compose volumes。
 
-此结果验证 adapter 到 WeKnora v0.9.1 的真实 REST 交互和租户侧能力边界；身份与项目策略仍由探针内存 fixture 提供，尚未接入企业 SSO、GWork 持久化 RBAC/ABAC、生产密钥托管或部署网络。生产必须由 GWork 受控服务按可信主体、WeKnora tenant 和短期 audience 签发 signed token，并从密钥管理服务读取租户 key。此次未调用 WeKnora Playground token 签发接口，也未使用现有个人 WeKnora 服务或其中配置的凭据。
+此结果验证 adapter 到 WeKnora v0.9.1 的真实 REST 交互和租户侧能力边界；身份与项目策略仍由探针内存 fixture 提供，尚未接入企业 SSO、GWork 持久化 RBAC/ABAC、生产密钥托管或部署网络。生产必须由 GWork 受控服务按可信主体、WeKnora tenant 和短期 audience 签发 signed token，并从密钥管理服务读取租户 key。该合成探针没有调用 WeKnora Playground token 签发接口，也没有访问现有用户服务或其中配置的凭据。
+
+## 2026-12-01 本机用户 WeKnora 只读状态核查
+
+- Docker 中 `WeKnora-app` 正在运行且容器健康；镜像引用为 `wechatopenai/weknora-app:latest`，OCI 元数据显示版本 `v0.8.0`、revision `1edcd54b43606d9079bb36650efe3f68707a79ea`，容器 image ID 为 `sha256:14953fcb990c59b2546f00e94673d2a4c88689e3319bfcf2b06f82feaccec9b4`。使用 `latest` 引用不满足固定 tag/digest 的生产基线。
+- 本机 `GET /health` 返回 200；匿名 `GET /`、`GET /api/v1/health`、`GET /api/v1/knowledge-bases` 均返回 401。浏览器访问 `http://localhost` 显示 WeKnora 登录页，没有现成登录会话。
+- 匿名认证配置接口返回 `registration_mode=self_serve`、`complex_password_enabled=false`，OIDC 配置为未启用；Docker 将 8080 绑定到空 `HostIp`（即所有主机接口）。本次没有探测外部网络可达性，也没有注册账号或调整防火墙/服务配置；应由服务所有者评估公开注册及监听范围。
+- `/Users/liyi/Documents/WeKnora` 的本地 Git checkout 为 `main`、HEAD `2a6a9c251734d12bf65bf17d8f3412689ebed4e1`，相对镜像 revision `1edcd54b43606d9079bb36650efe3f68707a79ea` 多 172 个提交且有未跟踪 `output/`。未检查或修改该目录中的输出；本地 checkout 不能代表正在运行的服务代码。
+- 本次只查容器元数据、HTTP 状态码和登录页；没有读取容器环境变量值、数据库、知识内容或模型凭据，也没有写入、修改或删除用户 WeKnora 数据。
+- 后续真实 T05 需要用户提供安全的登录/只读凭据引用方案；WeKnora 模型 Provider token 不等同于 WeKnora 用户 API 凭据。还需确认运行中 `v0.8.0` 服务与锁定 `v0.9.1` adapter 契约兼容，并准备两个独立主体及授权 KB。当前只证明服务存活及匿名请求被拒绝，不能证明认证后 API、知识内容或 ACL。
 
 ## 2026-12-01 GWork Signed Principal Token 回归
 
