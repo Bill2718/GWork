@@ -103,6 +103,51 @@ test("official SDK admits a literal prompt and restores committed history in a n
   }
 });
 
+test("failed initialization closes the SDK runtime and prevents reopening", { timeout: 30_000 }, async (t) => {
+  const model = await modelFixture(t);
+  const options = await runtimeOptions(t, model.port);
+  const run = new DshPocRun({ ...options, initializeTimeoutMs: 1 }, "gwork-init-timeout");
+  try {
+    await assert.rejects(run.open(), { name: "RequestTimeoutError" });
+    await assert.rejects(run.open(), /already been opened/);
+    await assert.rejects(run.prompt("Cannot reuse failed initialization"), { name: "TransportClosedError" });
+  } finally {
+    await run.close();
+  }
+});
+
+test("repeated open cannot replace the handler while initialization is pending", { timeout: 30_000 }, async (t) => {
+  const model = await modelFixture(t);
+  const options = await runtimeOptions(t, model.port);
+  const run = new DshPocRun(options, "gwork-open-once");
+  try {
+    await assert.rejects(run.restoreHistory(), /not finished opening/);
+    await assert.rejects(run.prompt("Before open"), /not finished opening/);
+    const opening = run.open();
+    await assert.rejects(run.open(), /already been opened/);
+    await assert.rejects(run.restoreHistory(), /not finished opening/);
+    await assert.rejects(run.prompt("During open"), /not finished opening/);
+    assert.equal(await opening, runtimeName);
+    await assert.rejects(run.open(), /already been opened/);
+  } finally {
+    await run.close();
+  }
+});
+
+test("failed history restoration closes the runtime", { timeout: 30_000 }, async (t) => {
+  const model = await modelFixture(t);
+  const options = await runtimeOptions(t, model.port);
+  const run = new DshPocRun(options, "gwork-missing-history");
+  try {
+    await run.open();
+    await assert.rejects(run.restoreHistory());
+    await assert.rejects(run.prompt("Cannot reuse failed restore"), { name: "TransportClosedError" });
+    assert.equal(model.requests.length, 0);
+  } finally {
+    await run.close();
+  }
+});
+
 async function approvalFixture(t) {
   let run;
   t.after(() => run?.close());

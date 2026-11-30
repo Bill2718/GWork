@@ -36,3 +36,21 @@ POC 保证模型请求只面向本机合成服务，并在模型请求中断言�
 测试期限为 100 毫秒，便于复现迟到决定。产品审批时长、审批人与项目权限、并发审批记录和强隔离执行环境的销毁仍按各自的验收要求验证。
 
 审批出现在执行后期时，SDK 的整个等待请求可能先超时。该路径会立即撤销挂起审批、等待 CLI 退出，再返回超时错误。回归测试使用真实 SDK 延迟发起审批，验证超时后的迟到同意不会执行操作。业务审批及执行环境退出仍需在正式 Worker 中独立验证。
+
+## 相邻版本兼容检查
+
+2026-12-01 在独立 macOS arm64 目录以同版 CLI 和 SDK 0.2.2-rc.4 运行类型检查、SDK 测试与只读 MCP 测试。类型检查通过，SDK 7 项、MCP 2 项通过，覆盖会话恢复、审批和超时停止。200 次运行测试未在 rc.4 执行。当前结果属于本机合成服务验证，T13 仍需其他运行环境及完整安全回归。
+
+- rc.4 tag commit `3f321d32bfe382212a8ed8785c1d47a5a300aa23`
+- CLI 完整性 `sha512-DRJaTWIk4ObkDOHxld+XjFgHdKzX5UApE7PjzE/Espy44m1fT4pY7LRJCMDCFD+ArIJ+Gwl1FL9g1/UlMwNvpw==`
+- SDK 完整性 `sha512-hBddk1GOKDcIJC21LOHS8k+12RL88KgTm5YDsOV0CglcMzeJpDKDw4U6HD4sg73Wcn/G3wVZznWpGw5iWNDQ6Q==`
+
+## 2026-12-01 生命周期失败清理回归
+
+修复初始化超时、历史恢复失败后的 Runtime 清理，并限制每个实例只允许一次 `open()`；初始化、恢复及 Prompt 互斥。使用锁定的 DSH/SDK `0.2.2-rc.5` 和本机合成 Messages 服务重新执行：
+
+- `pnpm lint`、`pnpm typecheck`、`pnpm test`：全部通过；Harness Adapter 10 项通过、长测跳过，采购 MCP 2 项通过。
+- `GWORK_SDK_SOAK=1 pnpm --filter @gwork/harness-adapter test`：11 项通过，200/200 次合成生命周期检查成功，0 失败。
+- 新增真实 SDK 回归覆盖初始化超时后关闭、恢复不存在会话后关闭、重复/并发 `open()` 不替换审批处理器。
+
+该证据覆盖本机受限 POC 生命周期，不验证父子进程树销毁、OpenSandbox、T07/T12 或真实模型。rc.4 的相邻版本检查没有运行 200 次 soak；T13 仍未完成全部 Adapter 契约与安全回归。

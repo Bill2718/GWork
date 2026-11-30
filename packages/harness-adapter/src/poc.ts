@@ -15,6 +15,7 @@ interface LaunchOptions {
   fixturePath?: string;
   fixturePatch?: string;
   requestTimeoutMs?: number;
+  initializeTimeoutMs?: number;
 }
 
 export interface SourceEvent {
@@ -74,6 +75,8 @@ export class DshPocRun {
   readonly #requestTimeoutMs: number;
   readonly #closing = new AbortController();
   #busy = false;
+  #openStarted = false;
+  #opening = false;
 
   constructor(options: LaunchOptions, sessionId: string) {
     if (!isAbsolute(options.workspace) || !isAbsolute(options.home)) {
@@ -108,6 +111,7 @@ export class DshPocRun {
         NARB_DISABLE_NATIVE_CACHE: "1",
       },
       requestTimeoutMs: this.#requestTimeoutMs,
+      initializeTimeoutMs: options.initializeTimeoutMs,
     });
   }
 
@@ -116,34 +120,53 @@ export class DshPocRun {
         approval.timeoutMs < 1 || approval.timeoutMs >= this.#requestTimeoutMs)) {
       throw new Error("Approval deadline must precede the SDK request timeout");
     }
-    this.#client.start();
-    this.#client.onRequest(async (method, params) => {
-      if (method !== "approval/request" || params.sessionId !== this.#sessionId ||
-          typeof params.toolName !== "string") {
-        throw new Error("Unexpected SDK request");
-      }
-      if (!approval) return { outcome: "rejected" };
-      const request = {
-        toolName: params.toolName,
-        callId: typeof params.callId === "string" ? params.callId : undefined,
-      };
-      return { outcome: await decideBeforeDeadline(approval, request, this.#closing.signal) };
-    });
-    const { serverInfo } = await this.#client.initialize({
-      cwd: this.#workspace,
-      provider: "deepseek-official",
-      model: "deepseek-v4-pro",
-      maxTokens: 256,
-      approvalRequests: true,
-    });
-    return serverInfo.name;
+    if (this.#openStarted) throw new Error("SDK runtime has already been opened");
+    this.#openStarted = true;
+    this.#opening = true;
+    try {
+      this.#client.start();
+      this.#client.onRequest(async (method, params) => {
+        if (method !== "approval/request" || params.sessionId !== this.#sessionId ||
+            typeof params.toolName !== "string") {
+          throw new Error("Unexpected SDK request");
+        }
+        if (!approval) return { outcome: "rejected" };
+        const request = {
+          toolName: params.toolName,
+          callId: typeof params.callId === "string" ? params.callId : undefined,
+        };
+        return { outcome: await decideBeforeDeadline(approval, request, this.#closing.signal) };
+      });
+      const { serverInfo } = await this.#client.initialize({
+        cwd: this.#workspace,
+        provider: "deepseek-official",
+        model: "deepseek-v4-pro",
+        maxTokens: 256,
+        approvalRequests: true,
+      });
+      return serverInfo.name;
+    } catch (error) {
+      return await this.#closeAfterFailure(error);
+    } finally {
+      this.#opening = false;
+    }
   }
 
-  restoreHistory(): Promise<void> {
-    return this.#client.resumeSession(this.#sessionId);
+  async restoreHistory(): Promise<void> {
+    if (!this.#openStarted || this.#opening) throw new Error("SDK runtime has not finished opening");
+    if (this.#busy) throw new Error("An SDK turn is already active");
+    this.#busy = true;
+    try {
+      await this.#client.resumeSession(this.#sessionId);
+    } catch (error) {
+      return await this.#closeAfterFailure(error);
+    } finally {
+      this.#busy = false;
+    }
   }
 
   async prompt(text: string): Promise<{ messageId: string; events: SourceEvent[] }> {
+    if (!this.#openStarted || this.#opening) throw new Error("SDK runtime has not finished opening");
     if (this.#busy) throw new Error("An SDK turn is already active");
     this.#busy = true;
     const subscription = this.#client.subscribe(
@@ -159,16 +182,20 @@ export class DshPocRun {
       }
       return { messageId, events };
     } catch (error) {
-      try {
-        await this.close();
-      } catch (closeError) {
-        throw new AggregateError([error, closeError], "SDK request failed and runtime exit was not confirmed");
-      }
-      throw error;
+      return await this.#closeAfterFailure(error);
     } finally {
       subscription.close();
       this.#busy = false;
     }
+  }
+
+  async #closeAfterFailure(error: unknown): Promise<never> {
+    try {
+      await this.close();
+    } catch (closeError) {
+      throw new AggregateError([error, closeError], "SDK request failed and runtime exit was not confirmed");
+    }
+    throw error;
   }
 
   /** Settles only after the SDK confirms its owned CLI process exited. */
