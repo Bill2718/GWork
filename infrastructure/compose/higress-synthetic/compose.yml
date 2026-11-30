@@ -17,6 +17,7 @@ services:
     volumes:
       - ./fixture.mjs:/fixture.mjs:ro
       - ./probe.mjs:/probe.mjs:ro
+      - ./tool-task-probe.mjs:/tool-task-probe.mjs:ro
     user: "1000:1000"
     read_only: true
     cap_drop: [ALL]

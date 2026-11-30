@@ -27,12 +27,13 @@
 
 | 工作包 | 当前证据 | 状态 / 下一步 |
 | --- | --- | --- |
+| P01 产品体验 | 已有首页、执行、成果工作台三页预览；本轮内置浏览器拒绝本地 `file://` 页面，未取得可审查截图 | 截图审查待办；需用户提供三页截图或批准的 HTTPS 预览，审查通过后再调整原型 |
 | A01 DSH/SDK | rc.5 仓库级回归和 200/200 soak 通过；rc.4 同版 CLI/SDK integrity 下 Harness Adapter 10 项通过，启用 soak 后 11 项通过、200/200 运行成功 | T13 本机合成兼容验收通过；容器探针证明停止 A 清理 DSH CLI 的 TERM-resistant 后代且 B 继续；A01 仍待外部 Linux 强隔离、Worker 异常回收与完整 T04 |
 | A02 隔离 | Linux runc 容器冒烟及本机双容器、microVM 验证已记录；本机没有 gVisor/Kata | 阻断；需独立 Linux gVisor/Kata 或已验收企业 VM，完成 T07/T12 与销毁证据 |
-| I01 Higress | 三路合成 Messages SSE 验证；当前无运行中的本机 Higress 或真实模型路由 | 阻断 T11；配置获准的三模型路由后执行同一工具任务集并量化成功率、延迟、成本 |
-| I02 WeKnora | v0.9.1 双用户原生测试 10 次跨范围请求拒绝；`@gwork/weknora-adapter` 有 9 个 fake HTTP 回归，固定 WeKnora v0.9.1 REST 双用户探针覆盖 list/search/read/download、租户级 retrieve key、GWork HS256 signed principal issuer（15 分钟上限）及越权拒绝；adapter 13 项回归通过 | 进行中；接入 NestJS SSO、持久 ResourceBinding/RBAC 与生产密钥解析器，再以两个 GWork 身份完成完整 T05 |
+| I01 Higress | 锁定 2.2.6 合成路由三路 Messages SSE 及同一只读工具调用/结果/总结回合通过；本机无运行中的真实 Higress 路由 | T11 阻断：需≥3个真实模型同任务集，量化成功率、延迟、成本，确认无协议阻断；合成工具回合不计真实模型验收 |
+| I02 WeKnora | 固定 v0.9.1 双用户合成真实 REST 探针覆盖 list/search/read/download、租户级 retrieve key、短期 GWork HS256 principal 及越权拒绝；adapter 13 项回归通过。本机用户服务为 `latest`，匿名只读探针均返回 401，未读取或使用用户凭据 | T05 未完成：按阶段等待 B01 控制面；接入企业 SSO、持久 ResourceBinding/RBAC 与生产密钥解析器后，以两个 GWork 身份完成完整 T05 |
 | I03 只读 MCP | 合成采购 MCP 授权测试及 DSH 调用测试通过（2 项） | 合成验证完成；接企业 API 和双身份越权验收仍待办 |
-| O01 文件产物 | 合成采购流程生成可编辑 XLSX/PPTX/DOCX/PDF 及 SHA-256 清单；10 项 writer/集成测试通过；本机 LibreOffice 26.2.2.2 对四种格式 100/100 转换并由 pypdf 回读通过 | 部分完成；T09 仍需多样化产物和目标 Office/阅读器原生打开率、内容抽检及版本保护验收；当前 100 份均来自同一组重复合成订单，不代表生产文件质量 |
+| O01 文件产物 | 合成采购流程生成可编辑 XLSX/PPTX/DOCX/PDF 及 SHA-256 清单；10 项 writer/集成测试通过；5 种风险行数×5 变体×4 格式共 100 份，本机 LibreOffice 26.2.2.2 转换/回读 100/100，逐份内容断言通过 | 部分完成；T09 仍需目标 Office/阅读器原生打开率及用户内容核对；目前只用合成数据和 LibreOffice，不代表生产验收 |
 | S01 安全 | 威胁模型已建立，生命周期新增失败关闭回归通过 | 未完成；依赖 T07/T08/T14 及独立安全复核 |
 
 本轮仓库级 `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 均通过；WeKnora Adapter 13 项通过，Harness Adapter 常规模式 10 项通过、1 项长测跳过；rc.5 和 rc.4 显式启用长测均 11 项通过（各含 200/200）。详情见 [SDK POC 记录](../runbooks/sdk-poc.md)。T01/T13 结果仅限已执行的版本与本机合成环境，不据此判定 G1 准入。
