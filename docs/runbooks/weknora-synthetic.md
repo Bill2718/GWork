@@ -1,6 +1,6 @@
 # G1 · WeKnora 合成知识库验证
 
-固定 WeKnora v0.9.1、ParadeDB 与 Redis 镜像。所有连接走内部 Docker 网络，采用 Markdown 文件与确定性向量 fixture。WeKnora 实际执行文件保存、解析、索引、检索和下载。
+固定 WeKnora v0.9.1、ParadeDB 0.27.1-pg17 与 Redis 7.4.12 镜像。所有连接走内部 Docker 网络，采用 Markdown 文件与确定性向量 fixture。WeKnora 实际执行文件保存、解析、索引、检索和下载。数据服务升级属于可销毁的合成 POC 环境；不对已有数据库卷执行 PostgreSQL 大版本迁移。
 
 ## 运行方式
 
