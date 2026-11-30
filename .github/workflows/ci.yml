@@ -18,6 +18,10 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Verify Higress synthetic benchmark contract
+        run: |
+          pnpm --filter @gwork/procurement-mcp exec biome lint ../../infrastructure/compose/higress-synthetic
+          node --test infrastructure/compose/higress-synthetic/t11-report.test.mjs
       - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
         with:
           version: 0.12.10

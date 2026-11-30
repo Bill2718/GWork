@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "taskSetId": "gwork-procurement-readonly-v1",
+  "tasks": [
+    {
+      "taskId": "order-delivery-status-001",
+      "userPrompt": "Check the delivery status of order GWORK-P001.",
+      "toolName": "lookup_order",
+      "expectedToolInput": {
+        "order_id": "GWORK-P001"
+      },
+      "toolResult": {
+        "order_id": "GWORK-P001",
+        "status": "delayed",
+        "open_quantity": 12
+      },
+      "expectedAnswerPatterns": [
+        "GWORK-P001",
+        "delayed",
+        "12"
+      ]
+    }
+  ]
+}
