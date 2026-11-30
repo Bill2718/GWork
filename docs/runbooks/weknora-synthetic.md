@@ -32,7 +32,7 @@ rm "$test_env"
 
 ## GWork adapter 真实 API 探针
 
-可选 `proxy-poc` profile 在独立容器里运行 `@gwork/weknora-adapter`，不改变默认合成探针的服务集合。按锁定的 WeKnora v0.9.1 源码核对路由与字段：[tenant routes](https://github.com/Tencent/WeKnora/blob/v0.9.1/internal/router/routes_auth_tenant.go)、[tenant handlers](https://github.com/Tencent/WeKnora/blob/v0.9.1/internal/handler/tenant.go)。租户 API key 用 `POST /api/v1/tenants/{id}/api-keys`，字段为 `full_access:false`、`knowledge_base_ids`、`capabilities:["retrieve"]`、`expires_at_unix`；签名身份配置用 `PUT .../api-principal-config`，字段为 `mode:"signed_token"`、`hmac_secret`。探针通过 `POST .../api-principal-test-token` 为两个合成身份签发 10 分钟 token，只用于此测试。
+可选 `proxy-poc` profile 在独立容器里运行 `@gwork/weknora-adapter`，不改变默认合成探针的服务集合。按锁定的 WeKnora v0.9.1 源码核对路由与字段：[tenant routes](https://github.com/Tencent/WeKnora/blob/v0.9.1/internal/router/routes_auth_tenant.go)、[tenant handlers](https://github.com/Tencent/WeKnora/blob/v0.9.1/internal/handler/tenant.go)。租户 API key 用 `POST /api/v1/tenants/{id}/api-keys`，字段为 `full_access:false`、`knowledge_base_ids`、`capabilities:["retrieve"]`、`expires_at_unix`；签名身份配置用 `PUT .../api-principal-config`，字段为 `mode:"signed_token"`、`hmac_secret`。探针在进程内生成一次性 HMAC secret，将其配置到 disposable tenant，并由 GWork `WeKnoraSignedPrincipalTokenIssuer` 按 v0.9.1 的 HS256、`sub`、`tenant_id`、`aud:"weknora"`、`exp` 契约签发 10 分钟 token；不调用 WeKnora 的 Playground test-token API，也不写入或输出 HMAC secret。
 
 ```sh
 compose=infrastructure/compose/weknora-synthetic/compose.yml
@@ -55,4 +55,11 @@ docker compose --env-file "$test_env" --profile proxy-poc -f "$compose" exec -T 
 
 验收结果：本轮固定镜像 `wechatopenai/weknora-app:v0.9.1` 上，原有直接 API 探针仍通过；新增 adapter 探针对 A/B 两个独立用户、租户、项目与知识库分别完成 list、search、read、download。每个租户 key 均为 `full_access=false`、仅 `retrieve`、仅本租户知识库且一小时过期；每个 external-user token 有效期 10 分钟。逐请求断言确认 adapter 同时传递了对应 tenant API key 与 signed token。对方知识库和文档的项目策略拒绝，以及租户 API key 跨知识库搜索拒绝均通过。探针断言 18 条审计事件仅记录允许/拒绝结果，不含查询文本或凭据。测试完成后销毁临时 compose volumes。
 
-此结果验证 adapter 到 WeKnora v0.9.1 的真实 REST 交互和租户侧能力边界；身份与项目策略仍由探针内存 fixture 提供，尚未接入企业 SSO、GWork 持久化 RBAC/ABAC、生产密钥托管或部署网络。`api-principal-test-token` 是 WeKnora 测试接口，不能用于生产签发；生产必须由 GWork 的受控服务按身份与受众签发短期 signed token，并从密钥管理服务读取租户 key。此次未使用现有个人 WeKnora 服务或其中配置的凭据。
+此结果验证 adapter 到 WeKnora v0.9.1 的真实 REST 交互和租户侧能力边界；身份与项目策略仍由探针内存 fixture 提供，尚未接入企业 SSO、GWork 持久化 RBAC/ABAC、生产密钥托管或部署网络。生产必须由 GWork 受控服务按可信主体、WeKnora tenant 和短期 audience 签发 signed token，并从密钥管理服务读取租户 key。此次未调用 WeKnora Playground token 签发接口，也未使用现有个人 WeKnora 服务或其中配置的凭据。
+
+## 2026-12-01 GWork Signed Principal Token 回归
+
+- `WeKnoraSignedPrincipalTokenIssuer` 以 Node 内置 `createHmac` 签发 HS256 JWT；固定声明为 `sub`、数值型 `tenant_id`、`aud="weknora"`、`iat` 和 Unix 秒 `exp`。最多 15 分钟有效，拒绝弱 HMAC、空/控制字符/超过 128 UTF-8 字节的主体、无效 tenant ID、过期或超时到期时间。
+- 签名和声明单测通过；12 项 WeKnora Adapter 测试全部通过，覆盖 JWT 签名/边界、过期 key/token 和审计、MIME 安全。
+- 使用固定 WeKnora v0.9.1 digest 在全新 Compose project `gwork-weknora-tokenissuer` 运行 `probe.mjs` 和 `proxy-probe.mjs`。A/B disposable tenant 配置同一租户内存 HMAC 后，由 GWork issuer 签发各自 10 分钟 token；两组真实 list/search/read/download、知识库范围拒绝、文档范围拒绝及 API key 交叉 KB 拒绝均通过。
+- `docker compose down -v` 后核查临时容器、卷和网络均已清除。只访问新建的合成 WeKnora，未访问个人服务或读取其中的模型 token。

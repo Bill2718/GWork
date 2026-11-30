@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
-import { WeKnoraReadOnlyProxy } from "/adapter/proxy.js";
+import { WeKnoraReadOnlyProxy, WeKnoraSignedPrincipalTokenIssuer } from "/adapter/proxy.js";
 
 const service = "http://app:8080";
 const contentA = await readFile("/policy.md", "utf8");
@@ -94,14 +94,13 @@ async function createActor(label, content, marker) {
   assert.deepEqual(apiKeyResponse.data?.knowledge_base_ids, [knowledgeBaseId]);
   assert.deepEqual(apiKeyResponse.data?.capabilities, ["retrieve"]);
 
-  const testTokenResponse = await json(`/tenants/${tenantId}/api-principal-test-token`, {
-    bearer: ownerToken,
-    body: { external_user_id: `gwork-app-${label}`, expires_in_seconds: 600 },
-  });
-  const externalUserToken = testTokenResponse.data?.token;
-  const externalUserTokenExpiresAt = testTokenResponse.data?.expires_at_unix * 1_000;
-  assert.equal(testTokenResponse.data?.header_name, "X-External-User-Token");
-  assert.equal(testTokenResponse.data?.expires_in_seconds, 600);
+  const externalUserTokenExpiresAtSeconds = Math.floor(Date.now() / 1_000) + 600;
+  const { token: externalUserToken, expiresAt: externalUserTokenExpiresAt } =
+    new WeKnoraSignedPrincipalTokenIssuer({ secret: hmacSecret }).issue({
+      externalUserId: `gwork-app-${label}`,
+      tenantId,
+      expiresAtUnixSeconds: externalUserTokenExpiresAtSeconds,
+    });
   assert.equal(typeof externalUserToken, "string");
 
   return {

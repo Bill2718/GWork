@@ -1,3 +1,5 @@
+export { WeKnoraSignedPrincipalTokenIssuer } from "./signed-principal-token.js";
+
 const idPattern = /^[A-Za-z0-9_-]{1,128}$/u;
 const maximumJsonBytes = 2 * 1024 * 1024;
 const maximumDownloadBytes = 32 * 1024 * 1024;
