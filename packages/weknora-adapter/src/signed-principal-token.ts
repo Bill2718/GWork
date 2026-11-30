@@ -32,6 +32,7 @@ export class WeKnoraSignedPrincipalTokenIssuer {
 
   issue(input: SignedPrincipalTokenInput): SignedPrincipalToken {
     if (typeof input.externalUserId !== "string" || input.externalUserId.trim().length === 0 ||
+        input.externalUserId !== input.externalUserId.trim() ||
         !input.externalUserId.isWellFormed() ||
         Buffer.byteLength(input.externalUserId, "utf8") > maximumExternalUserIdBytes ||
         hasControlCharacter(input.externalUserId) ||
@@ -41,6 +42,9 @@ export class WeKnoraSignedPrincipalTokenIssuer {
     }
 
     const nowSeconds = Math.floor(this.#now() / 1_000);
+    if (!Number.isSafeInteger(nowSeconds)) {
+      throw new Error("Invalid clock time for WeKnora signed principal token");
+    }
     if (input.expiresAtUnixSeconds <= nowSeconds ||
         input.expiresAtUnixSeconds - nowSeconds > maximumLifetimeSeconds) {
       throw new Error("WeKnora signed principal token expiry is outside the allowed window");

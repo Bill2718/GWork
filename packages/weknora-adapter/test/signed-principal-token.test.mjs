@@ -51,6 +51,8 @@ test("rejects invalid subjects, tenant IDs and expired or overlong expiries", ()
   for (const input of [
     { ...valid, externalUserId: "" },
     { ...valid, externalUserId: "   " },
+    { ...valid, externalUserId: " user" },
+    { ...valid, externalUserId: "user " },
     { ...valid, externalUserId: "bad\nsubject" },
     { ...valid, externalUserId: "x".repeat(129) },
     { ...valid, externalUserId: "é".repeat(65) },
@@ -65,4 +67,19 @@ test("rejects invalid subjects, tenant IDs and expired or overlong expiries", ()
   const boundary = issuer.issue({ ...valid, expiresAtUnixSeconds: nowSeconds + 900 });
   assert.equal(boundary.expiresAt, (nowSeconds + 900) * 1_000);
   assert.ok(issuer.issue({ ...valid, externalUserId: "x".repeat(128) }).token);
+});
+
+test("rejects invalid clock values before issuing a token", () => {
+  const valid = {
+    externalUserId: "synthetic-user",
+    tenantId: 1,
+    expiresAtUnixSeconds: nowSeconds + 60,
+  };
+  for (const clockValue of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.MAX_VALUE]) {
+    const issuer = new WeKnoraSignedPrincipalTokenIssuer({
+      secret: randomBytes(32),
+      now: () => clockValue,
+    });
+    assert.throws(() => issuer.issue(valid), /Invalid clock time/);
+  }
 });
