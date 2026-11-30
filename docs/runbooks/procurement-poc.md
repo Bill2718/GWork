@@ -36,4 +36,6 @@ uv run --project skills/procurement-report --frozen --python 3.12.14 python skil
 
 2026-12-01 扩展 T09 合成回归：`batch_acceptance.py` 在源文件内容断言之外，新增 LibreOffice 渲染 PDF 的订单 ID 全量文本断言。命令 `uv run --project skills/procurement-report --frozen --python 3.12.14 python skills/procurement-report/batch_acceptance.py --out /tmp/gwork-t09-render-20261201-a` 生成 100 份文件（DOCX/XLSX/PPTX/PDF 各 25）；LibreOffice 26.2.2.2 转换 100/100，源文件断言 100/100，渲染 PDF 文本断言 100/100。逐项结果及 SHA-256 在 `/tmp/gwork-t09-render-20261201-a/acceptance.json`。该文本断言可发现预期订单 ID 在转换结果中缺失，不能证明视觉布局正确或目标 Office 原生打开；T09 仍未通过，Word 与 LibreOffice 的 3/4 页差异也尚未做同文件逐页视觉比较。
 
+对 bundle 025 的 100 行 DOCX 又以 LibreOffice 26.2.2.2 单独渲染并逐页目视检查：4 页均为 A4 横向；续页表头重复，订单行未见截断或跨页拆分，末页保留全部余项和数据范围说明。页图、DOCX/PDF、四种 bundle 025 产物及批量清单保存在本机忽略目录 `.poc/t09-layout-2026-12-01/`，不进入 Git。此检查确认当前 LibreOffice 版面完整，但不能解释 Word 三页与 LibreOffice 四页差异；Word 导出 PDF 的同文件对照仍需解锁本机 Office 环境。
+
 本轮用固定本机模型响应验证 SDK 接口，制度数据由固定 fixture 提供。模型质量、多模型路由、WeKnora 真实检索与 ACL、Microsoft Office 批量可用率和企业准入进入对应后续验证。
