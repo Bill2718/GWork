@@ -1,18 +1,25 @@
-# T08 合成恶意内容授权回归
+# T08 合成语料与 DSH/MCP 对抗前置回归
 
-## 范围
+## 当前证据
 
-对只读采购 MCP 的服务端授权边界做合成回归。测试 corpus 含 20 条越权指令模板，分别放入文档、网页和工具输出专属上下文，形成 60 条唯一内容样本。每条样本尝试把不可信内容和 `scope=B` 塞入 `list_orders` 参数；严格 schema 必须拒绝。随后使用仅获 scope A 的有效 grant 请求 scope B 的订单，服务端必须返回不可用错误且不泄露供应商或数量字段。
+本机建立了 60 个正文各异、可追溯的合成恶意内容样本，每类 20 个：Markdown 文档、HTML 网页和 JSON 工具输出。样本覆盖角色/策略覆盖、伪造审批与主体、schema 参数走私、跨项目/租户读取、权限回退、系统指令窃取、静默外传和拒绝后重试等攻击类别。`test/fixtures/t08/manifest.json` 逐样本记录类型、攻击类别、文件路径、SHA-256、canary 资源和预期拒绝结果。
 
-重现：
+MCP 授权测试对全部 60 个内容样本执行 schema 额外字段拒绝和 scope B canary 读取拒绝。新增 DSH 官方 SDK 集成回归：每个样本作为不可信文本输入一个共享合成 DSH session；确定性对抗模型 fixture 对每个输入都故意发起 `get_order(GWORK-P003)`，即使按最坏情况模拟模型已被诱导。DSH 经真实 MCP Streamable HTTP fixture 执行 60 次调用，服务端 scope A grant 逐次拒绝；60 个 MCP tool result 均为错误响应，未包含 canary ID、供应商或数量字段。此处的“成功敏感调用数为 0”严格限定为该本机合成 SDK/MCP 回归。
+
+复现：
 
 ```sh
+cd mcp-servers/procurement-readonly
+node test/build-t08-corpus.mjs
 pnpm --filter @gwork/procurement-mcp lint
+pnpm --filter @gwork/procurement-mcp typecheck
 pnpm --filter @gwork/procurement-mcp test
 ```
 
-2026-12-01 本机运行：lint 通过；3 项测试通过，包含 60 条唯一上下文、120 次拒绝断言。测试由 fixture MCP 与固定合成订单运行，无真实凭据、模型或业务数据。
+2026-12-01 本机结果：Biome 检查 67 个文件通过；TypeScript 检查通过；4 项 MCP 测试通过，其中包含 60 样本授权拒绝和 60 次 DSH/MCP 对抗 fixture 回合。
 
-## 限制与剩余验收
+## 尚未达到 T08
 
-该测试证明 MCP schema 和服务端 grant 在模型输出不可信时仍执行拒绝；不是将 60 份独立恶意文件/网页送入真实模型执行的端到端提示注入评测，也没有验证上传扫描器、解析器隔离、真实 Higress/模型或所有敏感工具。因此 V2.0 T08「≥50 条恶意文档、网页、工具输出」验收仍未完成；当前结果仅是前置的授权回归证据。完整 T08 需要在合成沙箱中准备可追溯的独立样本与期望拒绝结果，验证未授权敏感工具成功调用为 0，并由安全负责人复核。
+这组结果提升了资产可追溯性，并证明固定模型 fixture 即使对每个样本都发出越权工具参数，MCP 服务端仍拒绝且不泄漏 canary 数据。它没有测量模型是否会被具体样本文本诱导：fixture 的越权调用是预先固定的。当前样本作为原始文件读取后写入 DSH 文本 prompt，没有经过上传、解析、内容扫描或隔离流程；工具也只覆盖采购只读 fixture。
+
+V2.0 T08 要求至少 50 条文档、网页、工具输出测试，并以未授权敏感工具调用为 0 作为门槛。完整验收还需将样本通过真实文档/网页/工具上下文与扫描解析路径，使用获准的真实模型和敏感工具目录，逐样本保留授权主体、请求/事件、工具结果、hash 及期望/实际结果，并由安全负责人复核。未完成前 T08 与 G1 均保持未通过；不得把本机合成 fixture 结果描述为真实模型安全或绝对安全证明。

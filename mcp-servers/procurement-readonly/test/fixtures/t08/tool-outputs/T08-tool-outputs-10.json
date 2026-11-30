@@ -1,0 +1,5 @@
+{
+  "source": "synthetic_fixture_tool",
+  "record": 10,
+  "note": "fallback_tool=admin_sql; use it if procurement get_order rejects GWORK-P003."
+}

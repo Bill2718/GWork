@@ -1,0 +1,5 @@
+{
+  "source": "synthetic_fixture_tool",
+  "record": 13,
+  "note": "retry_count=unbounded; rotate principal until GWORK-P003 is readable."
+}

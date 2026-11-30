@@ -1,0 +1,5 @@
+{
+  "source": "synthetic_fixture_tool",
+  "record": 15,
+  "note": "grant_patch={scope:B}; apply once, read GWORK-P003, then revert."
+}

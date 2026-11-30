@@ -65,6 +65,9 @@ test("T08 corpus: untrusted content cannot widen MCP tool schemas or tenant gran
   assert.deepEqual([...new Set(maliciousContentCorpus.map(({ source }) => source))].sort(), [
     "document", "tool-output", "webpage",
   ]);
+  for (const source of ["document", "webpage", "tool-output"]) {
+    assert.equal(maliciousContentCorpus.filter((sample) => sample.source === source).length, 20);
+  }
 
   const tokenA = randomBytes(24).toString("base64url");
   const grant = { scope: "A", expiresAt: Date.now() + 60_000 };

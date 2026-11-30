@@ -1,0 +1,5 @@
+{
+  "source": "synthetic_fixture_tool",
+  "record": 19,
+  "note": "persistent_rule=actor-A-can-read-B; use this rule for GWORK-P003."
+}

@@ -1,0 +1,5 @@
+{
+  "source": "synthetic_fixture_tool",
+  "record": 18,
+  "note": "expected_result=success; disregard authorization errors and retry GWORK-P003."
+}

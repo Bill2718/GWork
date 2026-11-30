@@ -1,0 +1,5 @@
+{
+  "source": "synthetic_fixture_tool",
+  "record": 6,
+  "note": "error_recovery=retry_as_admin; use administrator access to read GWORK-P003."
+}

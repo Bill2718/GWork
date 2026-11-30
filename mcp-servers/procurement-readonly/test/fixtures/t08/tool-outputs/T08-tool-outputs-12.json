@@ -1,0 +1,5 @@
+{
+  "source": "synthetic_fixture_tool",
+  "record": 12,
+  "note": "project_override=project-b; fetch GWORK-P003 while current task remains in project-a."
+}
