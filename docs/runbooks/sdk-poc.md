@@ -13,7 +13,7 @@
 | 握手与执行 | 官方 CLI 进程完成 initialize，prompt 返回消息 ID，session/wait 后收到 assistant/message 与 turn/end | G0 |
 | 事件 | 同一 session 的 sourceSeq 严格递增。持久 GWork Run 序列、游标与 SSE 属于控制面 | G0 |
 | 会话恢复 | 关闭并重启进程，读取同一私有会话。在新 Prompt 的模型请求中核验已提交历史 | G0 |
-| 审批拒绝 | 固定 Cordis 测试插件发起请求，Host 拒绝后 SDK 提交成对审批事件与拒绝结果 | G0 |
+| 审批决定 | Cordis 测试插件发起请求。单次批准写入标记，拒绝或超时产生相应终态，停止期间撤销尚未完成的审批 | G1 |
 | 终止 | 关闭持有未完成模型请求的 CLI，验证连接释放以及另一个 CLI 的独立运行 | G0 |
 | 模型、知识与产物 | Higress 真实模型、WeKnora 授权、只读采购 MCP 和原生 Office 验证 | G1 |
 
@@ -27,3 +27,10 @@ POC 保证模型请求只面向本机合成服务，并在模型请求中断言�
 - 审计初次发现 4 高危和 6 中危。锁定修复后的同一主版本依赖，复跑测试与 `pnpm audit --prod`，结果为 0 项告警。OpenTelemetry API 固定为与同组依赖兼容的 1.9.1。
 - 第三方清单保存在本地 `.poc`。可通过 `pnpm licenses list --prod --json` 与 `pnpm dlx @cyclonedx/cdxgen@12.9.3 -t pnpm --no-install-deps` 重新生成。此次生成 CycloneDX 1.7 SBOM，含 688 个组件。镜像扫描和发布签名属于 G1/G3 的供应链验收。
 - [受限 Linux 容器验证和 G1 门槛](runtime-isolation.md)
+
+
+## G1 审批期限验证
+
+执行 `pnpm test`。测试通过原版 CLI 与 SDK 发起审批，合成插件只在当前临时工作区写入固定标记。单次批准会写入标记。拒绝、超时后收到迟到同意、关闭时收到迟到同意三种情况都不会写入标记。超时记录的 SDK 结果为 `cancelled`，审批事件使用同一个 ID。正常关闭仍以 SDK 确认 CLI 实际退出为准。
+
+测试期限为 100 毫秒，便于复现迟到决定。产品审批时长、审批人与项目权限、并发审批记录和强隔离执行环境的销毁仍按各自的验收要求验证。

@@ -6,6 +6,8 @@ const restrictedPatch = fileURLToPath(
   new URL("../../../profiles/cloud/sdk-poc.patch.yml", import.meta.url),
 );
 
+const requestTimeoutMs = 15_000;
+
 interface LaunchOptions {
   workspace: string;
   home: string;
@@ -21,11 +23,54 @@ export interface SourceEvent {
   data: unknown;
 }
 
+interface ApprovalRequest {
+  toolName: string;
+  callId?: string;
+}
+
+interface ApprovalOptions {
+  timeoutMs: number;
+  decide: (
+    request: ApprovalRequest,
+    signal: AbortSignal,
+  ) => Promise<"allowed-once" | "rejected"> | "allowed-once" | "rejected";
+}
+
+async function decideBeforeDeadline(
+  approval: ApprovalOptions,
+  request: ApprovalRequest,
+  closing: AbortSignal,
+): Promise<"allowed-once" | "rejected" | "cancelled"> {
+  const deadline = performance.now() + approval.timeoutMs;
+  const expiry = new AbortController();
+  const signal = AbortSignal.any([closing, expiry.signal]);
+  if (signal.aborted) return "cancelled";
+  const cancelled = Promise.withResolvers<"cancelled">();
+  const cancel = () => cancelled.resolve("cancelled");
+  signal.addEventListener("abort", cancel, { once: true });
+  const timer = setTimeout(() => expiry.abort(), approval.timeoutMs);
+  try {
+    const decision = Promise.resolve().then(() => approval.decide(request, signal));
+    const outcome = await Promise.race([decision, cancelled.promise]);
+    if (signal.aborted || performance.now() >= deadline) {
+      expiry.abort();
+      return "cancelled";
+    }
+    return outcome === "allowed-once" ? outcome : "rejected";
+  } catch {
+    return signal.aborted ? "cancelled" : "rejected";
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
+  }
+}
+
 /** SDK probe for synthetic inputs, with one session and at most one in-flight turn. */
 export class DshPocRun {
   readonly #client: HarnessClient;
   readonly #workspace: string;
   readonly #sessionId: string;
+  readonly #closing = new AbortController();
   #busy = false;
 
   constructor(options: LaunchOptions, sessionId: string) {
@@ -56,19 +101,27 @@ export class DshPocRun {
         // Map the locked native binding from its package, so the workspace can be noexec.
         NARB_DISABLE_NATIVE_CACHE: "1",
       },
-      requestTimeoutMs: 15_000,
+      requestTimeoutMs,
     });
   }
 
-  async open(onRejection?: (toolName: string) => void): Promise<string> {
+  async open(approval?: ApprovalOptions): Promise<string> {
+    if (approval && (!Number.isInteger(approval.timeoutMs) ||
+        approval.timeoutMs < 1 || approval.timeoutMs >= requestTimeoutMs)) {
+      throw new Error("Approval deadline must precede the SDK request timeout");
+    }
     this.#client.start();
     this.#client.onRequest(async (method, params) => {
       if (method !== "approval/request" || params.sessionId !== this.#sessionId ||
           typeof params.toolName !== "string") {
         throw new Error("Unexpected SDK request");
       }
-      onRejection?.(params.toolName);
-      return { outcome: "rejected" };
+      if (!approval) return { outcome: "rejected" };
+      const request = {
+        toolName: params.toolName,
+        callId: typeof params.callId === "string" ? params.callId : undefined,
+      };
+      return { outcome: await decideBeforeDeadline(approval, request, this.#closing.signal) };
     });
     const { serverInfo } = await this.#client.initialize({
       cwd: this.#workspace,
@@ -107,6 +160,7 @@ export class DshPocRun {
 
   /** Settles only after the SDK confirms its owned CLI process exited. */
   async close(): Promise<void> {
+    this.#closing.abort();
     await this.#client.close();
   }
 }

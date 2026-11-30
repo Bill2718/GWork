@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -103,7 +103,9 @@ test("official SDK admits a literal prompt and restores committed history in a n
   }
 });
 
-test("official SDK forwards an approval request and commits a rejection", { timeout: 30_000 }, async (t) => {
+async function approvalFixture(t) {
+  let run;
+  t.after(() => run?.close());
   const model = await modelFixture(t);
   const options = await runtimeOptions(t, model.port);
   const patch = join(options.workspace, "approval.patch.yml");
@@ -114,21 +116,68 @@ test("official SDK forwards an approval request and commits a rejection", { time
       inject: ["approval"],
     }],
   }]));
-  const rejectedTools = [];
-  const run = new DshPocRun({ ...options, fixturePatch: patch }, "gwork-approval");
-  try {
-    await run.open((toolName) => rejectedTools.push(toolName));
+  run = new DshPocRun({ ...options, fixturePatch: patch }, "gwork-approval");
+  return { run, marker: join(options.workspace, "approved-operation.txt") };
+}
+
+for (const outcome of ["allowed-once", "rejected", "cancelled"]) {
+  test(`official SDK approval ${outcome} settles the guarded operation`, { timeout: 30_000 }, async (t) => {
+    const { run, marker } = await approvalFixture(t);
+    const lateDecision = Promise.withResolvers();
+    const observed = [];
+    await run.open({
+      timeoutMs: outcome === "cancelled" ? 100 : 5_000,
+      decide({ toolName }, signal) {
+        observed.push({ toolName, signal });
+        return outcome === "cancelled" ? lateDecision.promise : outcome;
+      },
+    });
     const result = await run.prompt("GWork synthetic approval probe");
     validateCompleted(result);
-    assert.deepEqual(rejectedTools, ["gwork-fixture-operation"]);
+    assert.deepEqual(observed.map(({ toolName }) => toolName), ["gwork-fixture-operation"]);
     const asked = result.events.find((event) => event.type === "approval/asked");
     const decided = result.events.find((event) => event.type === "approval/decided");
     assert.ok(asked && decided);
     assert.equal(decided.data.id, asked.data.id);
-    assert.equal(decided.data.outcome, "rejected");
-  } finally {
+    assert.equal(decided.data.outcome, outcome);
+    if (outcome === "allowed-once") {
+      assert.equal(await readFile(marker, "utf8"), "allowed-once");
+      return;
+    }
+    if (outcome === "cancelled") {
+      assert.equal(observed[0].signal.aborted, true);
+      lateDecision.resolve("allowed-once");
+    }
     await run.close();
-  }
+    await assert.rejects(readFile(marker), { code: "ENOENT" });
+  });
+}
+
+test("closing the SDK aborts a pending approval without running the guarded operation", { timeout: 30_000 }, async (t) => {
+  const { run, marker } = await approvalFixture(t);
+  const awaitingApproval = Promise.withResolvers();
+  const lateDecision = Promise.withResolvers();
+  await run.open({
+    timeoutMs: 10_000,
+    decide(_request, signal) {
+      awaitingApproval.resolve(signal);
+      return lateDecision.promise;
+    },
+  });
+  const prompt = run.prompt("GWork synthetic stop during approval").then(
+    () => undefined,
+    (error) => error,
+  );
+  const signal = await Promise.race([
+    awaitingApproval.promise,
+    prompt.then((error) => { throw error ?? new Error("Prompt finished before approval"); }),
+  ]);
+  const closing = run.close();
+  assert.equal(signal.aborted, true);
+  lateDecision.resolve("allowed-once");
+  await closing;
+  await prompt;
+  await assert.rejects(readFile(marker), { code: "ENOENT" });
 });
 
 test("closing one active SDK process releases its request and another run completes", { timeout: 45_000 }, async (t) => {
