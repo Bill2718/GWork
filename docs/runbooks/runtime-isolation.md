@@ -13,7 +13,7 @@ docker run --rm --pull=never --network none --read-only \
   gwork-dsh-smoke:0.2.2-rc.5
 ```
 
-在 Linux arm64 的 Docker Desktop 环境执行。三项官方 SDK 用例通过，其中包含活动请求关闭、不同进程独立运行，以及重启读取会话历史。Node 基镜像 digest 固定于 Dockerfile。原生模块默认尝试从临时缓存映射动态库，遇到 noexec 会失败。GWork 验证程序让锁定版本的原生加载器从只读依赖目录加载模块，保留工作区的 noexec。
+在 Linux arm64 的 Docker Desktop 环境执行。容器自检核对非 root 身份、纯回环网络、只读根目录、宿主 socket 未挂载、no-new-privileges 和三项 cgroup 配额。三项官方 SDK 用例通过，其中包含活动请求关闭、不同进程独立运行，以及重启读取会话历史。Node 基镜像 digest 固定于 Dockerfile。原生模块默认尝试从临时缓存映射动态库，遇到 noexec 会失败。GWork 验证程序让锁定版本的原生加载器从只读依赖目录加载模块，保留工作区的 noexec。
 
 容器冒烟用于验证 Linux 分发与最小权限配置。G1 强隔离准入仍需独立环境验证。上述两个运行时在同一容器中测试 SDK 生命周期，企业部署按 Run 单独创建外部环境。
 

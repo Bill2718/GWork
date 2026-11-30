@@ -9,5 +9,6 @@ COPY packages/harness-adapter/ packages/harness-adapter/
 COPY profiles/cloud/sdk-poc.patch.yml profiles/cloud/
 RUN pnpm --filter @gwork/harness-adapter build
 
+COPY infrastructure/images/verify-dsh-smoke.mjs infrastructure/images/
 USER node
-CMD ["node", "--test", "--test-reporter=spec", "packages/harness-adapter/test/sdk.test.mjs"]
+CMD ["sh", "-c", "node infrastructure/images/verify-dsh-smoke.mjs && exec node --test --test-reporter=spec packages/harness-adapter/test/sdk.test.mjs"]

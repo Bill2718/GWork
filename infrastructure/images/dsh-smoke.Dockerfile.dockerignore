@@ -13,3 +13,6 @@
 !profiles/
 !profiles/cloud/
 !profiles/cloud/sdk-poc.patch.yml
+!infrastructure/
+!infrastructure/images/
+!infrastructure/images/verify-dsh-smoke.mjs
