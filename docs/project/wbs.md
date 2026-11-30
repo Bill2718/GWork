@@ -27,7 +27,7 @@
 
 | 工作包 | 当前证据 | 状态 / 下一步 |
 | --- | --- | --- |
-| A01 DSH/SDK | rc.5 仓库级回归和 200/200 soak 通过；rc.4 同版 CLI/SDK integrity 下 Harness Adapter 10 项通过，启用 soak 后 11 项通过、200/200 运行成功 | T13 本机合成兼容验收通过；A01 仍进行中，补齐真实进程树终止、外部隔离环境及完整矩阵 |
+| A01 DSH/SDK | rc.5 仓库级回归和 200/200 soak 通过；rc.4 同版 CLI/SDK integrity 下 Harness Adapter 10 项通过，启用 soak 后 11 项通过、200/200 运行成功 | T13 本机合成兼容验收通过；容器探针证明停止 A 清理 DSH CLI 的 TERM-resistant 后代且 B 继续；A01 仍待外部 Linux 强隔离、Worker 异常回收与完整 T04 |
 | A02 隔离 | Linux runc 容器冒烟及本机双容器、microVM 验证已记录；本机没有 gVisor/Kata | 阻断；需独立 Linux gVisor/Kata 或已验收企业 VM，完成 T07/T12 与销毁证据 |
 | I01 Higress | 三路合成 Messages SSE 验证；当前无运行中的本机 Higress 或真实模型路由 | 阻断 T11；配置获准的三模型路由后执行同一工具任务集并量化成功率、延迟、成本 |
 | I02 WeKnora | v0.9.1 双用户原生测试 10 次跨范围请求拒绝；`@gwork/weknora-adapter` 有 9 个 fake HTTP 回归，固定 WeKnora v0.9.1 REST 双用户探针覆盖 list/search/read/download、租户级 retrieve key、GWork HS256 signed principal issuer（15 分钟上限）及越权拒绝；adapter 13 项回归通过 | 进行中；接入 NestJS SSO、持久 ResourceBinding/RBAC 与生产密钥解析器，再以两个 GWork 身份完成完整 T05 |
@@ -40,7 +40,7 @@
 ## 当前分派
 
 - 项目经理负责分派、验收、集成和状态维护。
-- T13：rc.4 与 rc.5 两个相邻版本的 Adapter 契约/安全回归通过；rc.4 200/200 soak 通过，临时锁复用仓库安全 overrides 后 `pnpm audit --prod --audit-level=high` 无已知漏洞。此结论限定为本机合成环境；A01 其余项及 T04 进程树终止仍待独立验收。
+- T13：rc.4 与 rc.5 两个相邻版本的 Adapter 契约/安全回归通过；rc.4 200/200 soak 通过，临时锁复用仓库安全 overrides 后 `pnpm audit --prod --audit-level=high` 无已知漏洞。此结论限定为本机合成环境；A01 其余项及 T04 的 Docker Desktop per-Run 容器探针已通过，但 Linux 强隔离、Worker 异常退出与控制面终态顺序仍待独立验收。
 - 安全工程师已修复初始化/恢复失败清理与重复 `open()` 竞态，并在 rc.5 验证。
 - 沙箱工程师已复测本机隔离；OpenSandbox 强隔离准入需独立 Linux 环境。
 - Higress 与 WeKnora 核查确认真实模型路由、授权用户会话及 GWork ACL 代理未就绪，T11/T05 保持阻断。

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import "../../../../infrastructure/images/verify-dsh-smoke.mjs";
 import { DshPocRun } from "../../dist/poc.js";
@@ -29,8 +30,13 @@ await new Promise((resolve, reject) => {
   server.once("error", reject);
   server.listen(0, "127.0.0.1", resolve);
 });
+const fixturePath = fileURLToPath(new URL("./term-resistant-descendant.mjs", import.meta.url));
+const fixturePatch = `${workspace}/term-resistant-descendant.patch.yml`;
+await writeFile(fixturePatch, JSON.stringify([{
+  insert: [{ id: "gwork-term-resistant-descendant", name: fixturePath }],
+}]));
 const run = new DshPocRun(
-  { workspace, home: `${workspace}/dsh`, fixturePort: server.address().port },
+  { workspace, home: `${workspace}/dsh`, fixturePort: server.address().port, fixturePatch },
   `gwork-container-${id}`,
 );
 try {

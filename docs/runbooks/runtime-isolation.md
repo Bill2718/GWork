@@ -38,4 +38,6 @@ docker run --rm --pull=never --network none --read-only \
 
 构建冒烟镜像后，在仓库根目录运行 `node tests/integration/container-isolation.mjs`。两个 Run 分别进入独立容器，各自在相同绝对路径写入自己的临时标识。两边进入实际模型请求后交叉核对工作区。停止 A、确认整个容器退出并核对 B 仍在运行，再释放 B 的合成模型响应并确认正常完成。用例结束后删除两个临时容器。
 
+该用例还通过 Cordis fixture 让真实 DSH CLI 启动一个忽略 SIGTERM 的 Node 子进程，并记录 PID/PPID 验证其直接父进程是 DSH。子进程只会在测试专属 bind 临时目录中写延迟 sentinel。停止 A 后验证容器为 exited、A sentinel 未出现；B 的 sentinel 正常出现，B 仍运行并在释放模型响应后完成。当前本机结果：镜像构建通过、容器集成测试 1/1 通过，临时容器和目录已清理。这证明 Docker Desktop per-Run 容器停止边界能清理 DSH 派生后代，不代表 SDK `close()` 自身杀树，也不构成 Linux 强隔离、OpenSandbox/gVisor/Kata 或生产准入证据。
+
 Docker Sandbox 0.12.0 的本机 microVM 内也完成了八项容器约束自检与三项 SDK 冒烟。模板 digest 为 `sha256:7a248c96459694d181d9d51ffc9e530c0b9a4cb3d1887cc070425336b1fb5115`。加载同一个本地构建产物，VM 默认拒绝出网，VM 内测试容器使用纯回环网络，验证后删除临时 VM。OpenSandbox 与实际企业运行环境仍需按上面的强隔离矩阵验收。
