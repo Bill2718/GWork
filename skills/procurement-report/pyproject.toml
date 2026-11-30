@@ -4,5 +4,12 @@ version = "0.1.0"
 requires-python = ">=3.11,<3.15"
 dependencies = [
     "openpyxl==3.1.5",
+    "python-docx==1.2.0",
     "python-pptx==1.0.2",
+    "reportlab==5.1.2",
+]
+
+[dependency-groups]
+dev = [
+    "pypdf==7.2.0",
 ]

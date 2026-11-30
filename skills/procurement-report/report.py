@@ -2,8 +2,9 @@
 
 from argparse import ArgumentParser
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
+import hashlib
 import json
 import re
 import shutil
@@ -14,6 +15,9 @@ from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.util import Inches, Pt
 
+from docx_writer import write_docx
+from pdf_writer import write_pdf
+
 
 ORDER_ID = re.compile(r"GWORK-P\d{3}", re.ASCII)
 SOURCE_COLUMNS = ("order_id", "supplier", "owner_scope", "promised_date", "open_quantity")
@@ -21,6 +25,12 @@ REPORT_COLUMNS = ("订单", "供应商", "承诺日期", "逾期天数", "未收
 INK = "192B49"
 HEADER = "234573"
 FONT = "PingFang SC"
+ARTIFACTS = (
+    ("采购交付风险明细.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    ("采购交付风险简报.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+    ("采购交付风险报告.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    ("采购交付风险报告.pdf", "application/pdf"),
+)
 
 
 @dataclass(frozen=True)
@@ -195,7 +205,35 @@ def write_deck(path, risks, policy):
     presentation.save(path)
 
 
-def generate(input_path, authorized_path, policy_path, output):
+def write_manifest(output, policy, version):
+    artifacts = []
+    for name, media_type in ARTIFACTS:
+        path = output / name
+        if not path.is_file() or path.stat().st_size == 0:
+            raise ValueError(f"Missing or empty generated artifact: {name}")
+        artifacts.append({
+            "name": name,
+            "version": version,
+            "mediaType": media_type,
+            "sizeBytes": path.stat().st_size,
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        })
+    manifest = {
+        "schemaVersion": 1,
+        "artifactVersion": version,
+        "policyId": policy.id,
+        "asOf": policy.as_of.isoformat(),
+        "createdAt": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "artifacts": artifacts,
+    }
+    with (output / "artifacts.json").open("x", encoding="utf-8") as stream:
+        json.dump(manifest, stream, ensure_ascii=False, indent=2)
+        stream.write("\n")
+
+
+def generate(input_path, authorized_path, policy_path, output, version=1):
+    if type(version) is not int or version < 1:
+        raise ValueError("Artifact version must be a positive integer")
     policy = read_policy(policy_path)
     authorized = read_authorized_orders(authorized_path)
     risks = calculate_risks(input_path, authorized, policy)
@@ -203,6 +241,9 @@ def generate(input_path, authorized_path, policy_path, output):
     try:
         write_workbook(output / "采购交付风险明细.xlsx", risks, policy)
         write_deck(output / "采购交付风险简报.pptx", risks, policy)
+        write_docx(output / "采购交付风险报告.docx", risks, policy)
+        write_pdf(output / "采购交付风险报告.pdf", risks, policy)
+        write_manifest(output, policy, version)
     except BaseException:
         shutil.rmtree(output)
         raise
@@ -214,5 +255,6 @@ if __name__ == "__main__":
     parser.add_argument("--authorized", type=Path, required=True)
     parser.add_argument("--policy", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--version", type=int, default=1)
     args = parser.parse_args()
-    generate(args.input, args.authorized, args.policy, args.out)
+    generate(args.input, args.authorized, args.policy, args.out, args.version)

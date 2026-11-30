@@ -5,7 +5,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+from docx import Document
 from openpyxl import load_workbook
+from pypdf import PdfReader
 from pptx import Presentation
 
 from report import generate
@@ -17,7 +19,7 @@ POLICY = FIXTURES / "policy.json"
 
 
 class ProcurementReportTest(unittest.TestCase):
-    def test_authorized_inputs_produce_editable_xlsx_and_pptx(self):
+    def test_authorized_inputs_produce_four_editable_artifacts_and_manifest(self):
         expected = json.loads((FIXTURES / "expected.json").read_text(encoding="utf-8"))
         with (FIXTURES / "orders.csv").open(encoding="utf-8") as source:
             sample = list(csv.DictReader(source))
@@ -55,10 +57,31 @@ class ProcurementReportTest(unittest.TestCase):
                     [table.cell(row, 0).text for row in range(1, len(table.rows))],
                     [r["id"] for r in expected_risks],
                 )
+
+                document = Document(output / "采购交付风险报告.docx")
+                self.assertIn("采购交付风险报告", document.paragraphs[0].text)
+                self.assertEqual(
+                    [row.cells[0].text for row in document.tables[1].rows[1:]],
+                    [r["id"] for r in expected_risks],
+                )
+
+                pdf = PdfReader(output / "采购交付风险报告.pdf")
+                pdf_text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+                self.assertIn("采购交付风险报告", pdf_text)
+                for risk in expected_risks:
+                    self.assertIn(risk["id"], pdf_text)
+
+                manifest_path = output / "artifacts.json"
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                self.assertEqual(manifest["artifactVersion"], 1)
+                self.assertEqual(manifest["policyId"], "GWORK-POLICY-001")
+                self.assertEqual(len(manifest["artifacts"]), 4)
                 original_report = sheet_path.read_bytes()
+                original_manifest = manifest_path.read_bytes()
                 with self.assertRaises(FileExistsError):
                     generate(INPUT, authorized, POLICY, output)
                 self.assertEqual(sheet_path.read_bytes(), original_report)
+                self.assertEqual(manifest_path.read_bytes(), original_manifest)
 
         self.assertEqual(hashlib.sha256(INPUT.read_bytes()).digest(), source_digest)
 

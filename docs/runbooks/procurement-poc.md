@@ -9,7 +9,7 @@
 | A | 4 | 2 | 35 | GWORK-P001 |
 | B | 1 | 1 | 100 | GWORK-P003 |
 
-合成数据通过本机回环地址运行。官方 DSH 发现并调用采购 MCP，将实际调用结果写入会话并带入模型请求。服务端从临时 Grant 获取 A/B 范围。测试核对跨范围直接取单、非法参数与范围覆盖尝试、过期和撤销凭证。报告只处理 DSH 获得的订单 ID，承诺日期需与 Excel 一致，未收数量采用查询结果。XLSX 与 PPTX 由报告程序实际生成，两份文件均使用可编辑单元格或表格，输出目录存在时拒绝覆盖。
+合成数据通过本机回环地址运行。官方 DSH 发现并调用采购 MCP，将实际调用结果写入会话并带入模型请求。服务端从临时 Grant 获取 A/B 范围。测试核对跨范围直接取单、非法参数与范围覆盖尝试、过期和撤销凭证。报告只处理 DSH 获得的订单 ID，承诺日期需与 Excel 一致，未收数量采用查询结果。报告程序实际生成可编辑的 XLSX、PPTX、DOCX、PDF，并生成记录版本、制度、媒体类型、大小及 SHA-256 的 `artifacts.json`。输出目录存在时拒绝覆盖；单文件 writer 原子发布且拒绝覆盖。PDF 使用 ReportLab `STSong-Light` reader-provided CID 字体，不嵌入字体，缺少 CJK 字体的阅读器可能替换字形。
 
 ## 复现
 
@@ -26,8 +26,10 @@ uv run --project skills/procurement-report --frozen --python 3.12.14 python skil
   --policy tests/fixtures/procurement/policy.json \
   --out "$working_dir/report-v1"
 uv run --project skills/procurement-report --frozen --python 3.12.14 python -m unittest discover -s skills/procurement-report -v
+uv run --project skills/procurement-report --frozen --python 3.12.14 python skills/procurement-report/batch_acceptance.py \
+  --out "$working_dir/t09-100"
 ```
 
-应用输出为 `$working_dir/report-v1` 中的 XLSX 与 PPTX。测试同时核对两种身份的结果、原件哈希和拒绝覆盖。已通过 LibreOffice Calc 与 Impress 渲染本机链路生成的文件。Excel 输入 SHA-256 为 `ece6adad292c481ff02c001dd9b197fb0eed1fe4b1868a7ae43577ae41564e44`。
+应用输出为 `$working_dir/report-v1` 中的四种文件和清单。测试同时核对两种身份的结果、原件哈希、四种文件的解析与拒绝覆盖。批量验收命令生成 25 组版本号不同的合成产物，并使用 LibreOffice 转换四种格式、由 pypdf 回读转换结果。2026-12-01 本机结果：LibreOffice 26.2.2.2，100/100 成功、0 失败，每份转换文件 1 页；`acceptance.json` 记录每个源文件的 SHA-256 和结果。该结果只代表本机 LibreOffice 对重复合成输入的打开/转换能力，不代表 Microsoft Office 原生兼容性、内容多样性或生产验收。已通过 LibreOffice 渲染 DOCX/PDF 的单份合成样本；在本机调用 DOCX 渲染器时设 `FONTCONFIG_FILE=/opt/homebrew/etc/fonts/fonts.conf`，否则其捆绑 LibreOffice 找不到系统字体配置。T09 仍未完成：需补充多样化文档样本并在目标 Office/阅读器矩阵测量原生打开率及用户内容核对。Excel 输入 SHA-256 为 `ece6adad292c481ff02c001dd9b197fb0eed1fe4b1868a7ae43577ae41564e44`。
 
 本轮用固定本机模型响应验证 SDK 接口，制度数据由固定 fixture 提供。模型质量、多模型路由、WeKnora 真实检索与 ACL、Microsoft Office 批量可用率和企业准入进入对应后续验证。
