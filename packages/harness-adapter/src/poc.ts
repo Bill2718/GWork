@@ -14,6 +14,7 @@ interface LaunchOptions {
   fixturePort: number;
   fixturePath?: string;
   fixturePatch?: string;
+  requestTimeoutMs?: number;
 }
 
 export interface SourceEvent {
@@ -70,6 +71,7 @@ export class DshPocRun {
   readonly #client: HarnessClient;
   readonly #workspace: string;
   readonly #sessionId: string;
+  readonly #requestTimeoutMs: number;
   readonly #closing = new AbortController();
   #busy = false;
 
@@ -86,6 +88,10 @@ export class DshPocRun {
     }
     this.#workspace = options.workspace;
     this.#sessionId = sessionId;
+    this.#requestTimeoutMs = options.requestTimeoutMs ?? requestTimeoutMs;
+    if (!Number.isInteger(this.#requestTimeoutMs) || this.#requestTimeoutMs < 1) {
+      throw new Error("Invalid SDK request timeout");
+    }
     const patches = [restrictedPatch];
     if (options.fixturePatch) patches.push(options.fixturePatch);
     this.#client = new HarnessClient({
@@ -101,13 +107,13 @@ export class DshPocRun {
         // Map the locked native binding from its package, so the workspace can be noexec.
         NARB_DISABLE_NATIVE_CACHE: "1",
       },
-      requestTimeoutMs,
+      requestTimeoutMs: this.#requestTimeoutMs,
     });
   }
 
   async open(approval?: ApprovalOptions): Promise<string> {
     if (approval && (!Number.isInteger(approval.timeoutMs) ||
-        approval.timeoutMs < 1 || approval.timeoutMs >= requestTimeoutMs)) {
+        approval.timeoutMs < 1 || approval.timeoutMs >= this.#requestTimeoutMs)) {
       throw new Error("Approval deadline must precede the SDK request timeout");
     }
     this.#client.start();
@@ -152,6 +158,13 @@ export class DshPocRun {
         events.push({ sourceSeq: seq, type, time, data });
       }
       return { messageId, events };
+    } catch (error) {
+      try {
+        await this.close();
+      } catch (closeError) {
+        throw new AggregateError([error, closeError], "SDK request failed and runtime exit was not confirmed");
+      }
+      throw error;
     } finally {
       subscription.close();
       this.#busy = false;

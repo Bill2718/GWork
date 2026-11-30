@@ -180,6 +180,51 @@ test("closing the SDK aborts a pending approval without running the guarded oper
   await assert.rejects(readFile(marker), { code: "ENOENT" });
 });
 
+test("SDK wait timeout closes the runtime before a late approval can take effect", { timeout: 30_000 }, async (t) => {
+  const model = await modelFixture(t);
+  const options = await runtimeOptions(t, model.port);
+  const fixture = join(options.workspace, "delayed-approval.mjs");
+  const original = await readFile(new URL("./fixtures/approval.mjs", import.meta.url), "utf8");
+  await writeFile(fixture, original.replace(
+    '    const outcome = await ctx.approval.request({',
+    '    await new Promise((resolve) => setTimeout(resolve, 800));\n    const outcome = await ctx.approval.request({',
+  ));
+  const patch = join(options.workspace, "delayed-approval.patch.yml");
+  await writeFile(patch, JSON.stringify([{
+    insert: [{ id: "gwork-approval-fixture", name: fixture, inject: ["approval"] }],
+  }]));
+  const run = new DshPocRun({
+    ...options, fixturePatch: patch, requestTimeoutMs: 1_200,
+  }, "gwork-timeout");
+  const pendingDecision = Promise.withResolvers();
+  const approvalStarted = Promise.withResolvers();
+  try {
+    await run.open({
+      timeoutMs: 1_000,
+      decide(_request, signal) {
+        approvalStarted.resolve(signal);
+        return pendingDecision.promise;
+      },
+    });
+    const prompt = run.prompt("GWork delayed approval").then(
+      () => { throw new Error("Expected SDK request timeout"); },
+      (error) => error,
+    );
+    const signal = await Promise.race([
+      approvalStarted.promise,
+      prompt.then((error) => { throw error; }),
+    ]);
+    const error = await prompt;
+    assert.equal(error.name, "RequestTimeoutError");
+    assert.equal(signal.aborted, true);
+    pendingDecision.resolve("allowed-once");
+    await assert.rejects(readFile(join(options.workspace, "approved-operation.txt")), { code: "ENOENT" });
+    await assert.rejects(run.prompt("Cannot reuse a timed-out runtime"), { name: "TransportClosedError" });
+  } finally {
+    await run.close();
+  }
+});
+
 test("closing one active SDK process releases its request and another run completes", { timeout: 45_000 }, async (t) => {
   const stalled = await modelFixture(t, { hold: true });
   const normal = await modelFixture(t);
