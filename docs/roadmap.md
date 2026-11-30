@@ -19,6 +19,6 @@
 
 ## 本机交付进度
 
-G0 已完成工程初始化及官方 DSH 生命周期核验，200 次合成运行达标。G1 已完成本机双容器停止隔离、独立 microVM 冒烟、Higress 三路合成 SSE、WeKnora 双空间合成检索以及 DSH 采购 MCP 至 Office 文件交付。工作台三页已有可交互设计稿。
+G0 已完成工程初始化及官方 DSH 生命周期核验，200 次合成运行达标。G1 已完成本机双容器停止隔离、独立 microVM 冒烟、Higress 三路合成 SSE、WeKnora 双空间合成检索以及 DSH 采购 MCP 至 Office 文件交付。WeKnora 服务端 ACL 适配器已有合成契约 POC；真实 SSO、持久授权映射与真实双身份验收未完成。工作台三页已有可交互设计稿。
 
-下一验收范围是实际模型、OpenSandbox 或企业 VM 强隔离、应用级知识权限代理及真实 Office 批量兼容性。在验收中继续核对 T01–T14 的门槛，再进入正式桌面与控制面研发。
+下一验收范围是实际模型、OpenSandbox 或企业 VM 强隔离、ACL 适配器的 NestJS/SSO 接入与 WeKnora 双身份 T05、真实 Office 批量兼容性。在验收中继续核对 T01–T14 的门槛，再进入正式桌面与控制面研发。
