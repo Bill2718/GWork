@@ -1,12 +1,25 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { WeKnoraReadOnlyProxy, WeKnoraSignedPrincipalTokenIssuer } from "/adapter/proxy.js";
 
 const service = "http://app:8080";
-const contentA = await readFile("/policy.md", "utf8");
-const contentB = "# Synthetic GWORK-POLICY-002\n\nSynthetic only: PO-2026-B belongs to project B.\n";
+const args = process.argv.slice(2);
+const policyQa = args.length === 1 && args[0] === "--policy-qa";
+assert.ok(!args.length || policyQa, "Use --policy-qa for the synthetic office-policy query");
+
+const officeQuestion = "会议室预约如需取消，至少应提前多久？";
+const officePolicies = [
+  { marker: "GWORK-OFFICE-001", answer: "会议室预约须至少提前 2 小时取消。" },
+  { marker: "GWORK-OFFICE-002", answer: "会议室预约须至少提前 24 小时取消。" },
+];
+const policies = policyQa ? officePolicies.map(({ marker, answer }) => ({
+  marker, content: `# 合成办公制度 ${marker}\n\n${answer}\n`,
+})) : [
+  { marker: "GWORK-POLICY-001", content: await readFile("/policy.md", "utf8") },
+  { marker: "GWORK-POLICY-002", content: "# Synthetic GWORK-POLICY-002\n\nSynthetic only: PO-2026-B belongs to project B.\n" },
+];
 
 async function request(path, { bearer, body, method = body ? "POST" : "GET", headers = {} } = {}) {
   const requestHeaders = { ...headers };
@@ -137,10 +150,11 @@ async function waitForIndexed(actor) {
 }
 
 await waitForService();
-const actors = [
-  await createActor("A", contentA, "GWORK-POLICY-001"),
-  await createActor("B", contentB, "GWORK-POLICY-002"),
-];
+const actors = [];
+for (const [index, label] of ["A", "B"].entries()) {
+  const { content, marker } = policies[index];
+  actors.push(await createActor(label, content, marker));
+}
 await Promise.all(actors.map(waitForIndexed));
 
 const bySubject = new Map(actors.map((actor) => [actor.subjectId, actor]));
@@ -204,21 +218,38 @@ const proxy = new WeKnoraReadOnlyProxy({
   },
 });
 
+const officeEvidence = [];
 for (const [actor, other] of [actors, actors.toReversed()]) {
   const caller = principal(actor);
   const projectId = actor.projectId;
   assert.deepEqual((await proxy.listKnowledgeBases(caller, projectId)).map(({ id }) => id), [actor.knowledgeBaseId]);
   assert.deepEqual((await proxy.listDocuments(caller, projectId, actor.knowledgeBaseId)).map(({ id }) => id), [actor.documentId]);
   const hits = await proxy.search(caller, projectId, actor.knowledgeBaseId, {
-    query: actor.marker,
-    documentIds: [actor.documentId],
+    query: policyQa ? officeQuestion : actor.marker,
+    documentIds: policyQa ? undefined : [actor.documentId],
     vectorThreshold: 0,
     disableKeywordsMatch: true,
   });
-  assert.ok(hits.some(({ documentId, text }) => documentId === actor.documentId && text.includes(actor.marker)));
-  assert.equal((await proxy.readDocument(caller, projectId, actor.documentId)).id, actor.documentId);
-  const downloaded = await proxy.downloadDocument(caller, projectId, actor.documentId);
-  assert.equal(new TextDecoder().decode(downloaded.bytes), actor.content);
+  const hit = hits.find(({ documentId, text }) => documentId === actor.documentId && text.includes(actor.marker));
+  assert.ok(hit);
+  assert.equal((await proxy.readDocument(caller, projectId, hit.documentId)).id, hit.documentId);
+  const downloaded = await proxy.downloadDocument(caller, projectId, hit.documentId);
+  const source = new TextDecoder().decode(downloaded.bytes);
+  assert.equal(source, actor.content);
+  if (policyQa) {
+    assert.ok(hits.every(({ documentId, text }) => documentId === actor.documentId && !text.includes(other.marker)));
+    const answer = hit.text.match(/会议室预约须至少提前 [0-9]+ 小时取消。/u)?.[0];
+    assert.equal(answer, officePolicies.find(({ marker }) => marker === actor.marker).answer);
+    assert.ok(source.includes(answer));
+    officeEvidence.push({
+      principal: actor.subjectId,
+      question: officeQuestion,
+      answer,
+      documentId: hit.documentId,
+      chunkId: hit.chunkId,
+      sourceSha256: createHash("sha256").update(downloaded.bytes).digest("hex"),
+    });
+  }
 
   await assert.rejects(proxy.search(caller, projectId, other.knowledgeBaseId, { query: "must not run" }), {
     name: "KnowledgeAccessError", code: "not_found",
@@ -294,3 +325,4 @@ for (const actor of actors) {
   });
 }
 console.log("GWork adapter proxy passed against the configured WeKnora image with two synthetic projects");
+if (policyQa) console.log(JSON.stringify({ scenario: "office-policy-qa", results: officeEvidence }));

@@ -57,6 +57,19 @@ docker compose --env-file "$test_env" --profile proxy-poc -f "$compose" exec -T 
 
 此结果验证 adapter 到 WeKnora v0.9.1 的真实 REST 交互、合成授权撤销即时生效和租户侧能力边界；身份与项目策略仍由探针内存 fixture 提供，尚未接入企业 SSO、GWork 持久化 RBAC/ABAC、生产密钥托管或部署网络，不能据此关闭真实服务 T05。生产必须由 GWork 受控服务按可信主体、WeKnora tenant 和短期 audience 签发 signed token，并从密钥管理服务读取租户 key。该合成探针没有调用 WeKnora Playground token 签发接口，也没有访问现有用户服务或其中配置的凭据。原始 Compose logs 保存在本机忽略目录 `.poc/t05-revocation/`，未提交。
 
+## 办公制度问答
+
+在上节的独立 `proxy-poc` Compose project 启动后，追加以下命令。它用两份合成会议室预约制度注册两个独立测试身份。默认入口继续运行采购权限回归。
+
+```sh
+docker compose --env-file "$test_env" --profile proxy-poc -f "$compose" \
+  exec -T proxy-probe node /proxy-probe.mjs --policy-qa
+```
+
+2026-12-01 在锁定 WeKnora v0.9.1 内网 Compose 环境执行。用两个身份查询同一个实际问题「会议室预约如需取消，至少应提前多久？」A 与 B 分别从自己的检索片段提取「2 小时」和「24 小时」。按命中引用读取文档并下载原文，确认回复逐字存在于原文。证据记录文档、片段 ID 及原文 SHA-256。跨范围读取被拒绝，撤权后旧凭据的资源请求在调用上游前失败。默认采购探针回归也通过。已核查临时 Compose 容器、卷和网络清理。
+
+答复采用确定性原文摘录，向量使用合成 fixture。此验证覆盖 G1-A 的检索、引用、原文和授权路径。目标环境的真实双身份 T05、质量对照 T10 及模型生成质量待验。本机证据位于 `.poc/office-policy/`。
+
 ## 2026-12-01 本机用户 WeKnora 只读状态核查
 
 - Docker 中 `WeKnora-app` 正在运行且容器健康；镜像引用为 `wechatopenai/weknora-app:latest`，OCI 元数据显示版本 `v0.8.0`、revision `1edcd54b43606d9079bb36650efe3f68707a79ea`，容器 image ID 为 `sha256:14953fcb990c59b2546f00e94673d2a4c88689e3319bfcf2b06f82feaccec9b4`。使用 `latest` 引用不满足固定 tag/digest 的生产基线。

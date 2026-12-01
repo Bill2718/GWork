@@ -26,6 +26,13 @@ GWORK_SDK_SOAK=1 pnpm --filter @gwork/harness-adapter test
 
 功能证据及待验收范围见 [SDK 验证记录](docs/runbooks/sdk-poc.md)。三页功能与交互见 [工作台设计](docs/product/workspace.md)。
 
+## 通用办公验证
+
+项目周报流程通过官方 DSH 与回环模型 fixture，读取合成项目资料，核对执行结果，生成可编辑 DOCX 和 XLSX。办公制度问答使用独立的合成 WeKnora 双空间验证权限、引用与原文。
+
+- [项目周报与进度分析](docs/runbooks/project-weekly-poc.md)
+- [办公制度问答](docs/runbooks/weknora-synthetic.md#办公制度问答)
+
 ## 本机合成采购验收
 
 使用官方 DSH、回环地址模型 fixture 和真实的只读 MCP 协议验证授权订单，再生成可编辑的 XLSX、PPTX、DOCX、PDF，并写入 SHA-256 清单。参见 [合成采购 POC](docs/runbooks/procurement-poc.md)。

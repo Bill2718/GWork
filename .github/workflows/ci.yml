@@ -27,6 +27,8 @@ jobs:
           version: 0.12.10
           enable-cache: false
       - run: uv run --project skills/procurement-report --frozen --python 3.12.14 python -m unittest discover -s skills/procurement-report -v
+      - name: Verify the synthetic project weekly report workflow
+        run: node tests/integration/project-weekly-poc.mjs "${RUNNER_TEMP}/gwork-project-weekly"
       - name: Verify the synthetic procurement workflow
         env:
           GWORK_CAPTURE_ORDERS: ${{ runner.temp }}/gwork-orders-a.json

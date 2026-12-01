@@ -1,0 +1,26 @@
+{
+  "title": "办公协作试点项目周报",
+  "asOf": "2026-12-01",
+  "total": 5,
+  "completed": 2,
+  "risks": [
+    {
+      "id": "P-02",
+      "name": "完成测试环境准备",
+      "owner": "周明",
+      "due": "2026-11-27",
+      "source": "progress.csv#P-02"
+    },
+    {
+      "id": "P-05",
+      "name": "完成首轮验收记录",
+      "owner": "李岚",
+      "due": "2026-11-30",
+      "source": "progress.csv#P-05"
+    }
+  ],
+  "decisions": [
+    { "text": "等测试环境就绪后安排首轮演示。", "source": "meeting.md#D-01" },
+    { "text": "培训材料先覆盖任务提交和成果下载。", "source": "meeting.md#D-02" }
+  ]
+}
