@@ -192,6 +192,17 @@ th,td{padding:10px 8px;border-bottom:1px solid var(--line)}th{background:#edf1f8
           <button type="button" id="stop-run">停止示例 Run</button>
           <button type="button" id="new-run" hidden>开始新的合成 Run</button>
         </div>
+        <section class="fixture-panel" aria-labelledby="event-protocol-title">
+          <h3 id="event-protocol-title">事件游标与重连演示</h3>
+          <p>独立合成事件流：演示游标补发、重复过滤和终态保护；不连接服务端。</p>
+          <p class="fixture-feedback" id="protocol-feedback" role="status" aria-live="polite"></p>
+          <div class="fixture-actions">
+            <button type="button" id="protocol-reset">重置协议演示</button>
+            <button type="button" id="protocol-disconnect">断线并暂存事件</button>
+            <button type="button" id="protocol-reconnect" disabled>按游标重连并回放</button>
+            <button type="button" id="protocol-late" disabled>注入终态后的迟到事件</button>
+          </div>
+        </section>
         <p class="request">按采购交付制度核对 11 月未收订单，列出逾期天数、未收数量和风险级别，并整理为表格与简报。</p>
         <h2>执行记录</h2>
         <p class="events-empty" id="events-empty" hidden>暂无执行事件；合成 Run 正在等待分配。</p>
@@ -409,6 +420,15 @@ th,td{padding:10px 8px;border-bottom:1px solid var(--line)}th{background:#edf1f8
     runFeedback.textContent = message;
   }
 
+  window.addEventListener("gwork-fixture-projection", (event) => {
+    const { status, connection, message } = event.detail;
+    if (!runLabels[status]) return;
+    fixture.scenario = status;
+    fixture.connection = connection;
+    runScenario.value = status;
+    renderRunFixture(message);
+  });
+
   runScenario.addEventListener("change", () => {
     fixture = { scenario: runScenario.value, connection: "CONNECTED", stop: "NONE", sequence: fixture.sequence + 1 };
     renderRunFixture();
@@ -467,6 +487,93 @@ th,td{padding:10px 8px;border-bottom:1px solid var(--line)}th{background:#edf1f8
     openView("execution");
     filesButton.focus();
   });
+</script>
+<script type="module">
+  import { applyRunEvent, createRunProjection, eventsAfterCursor } from "../../packages/task-events/src/projector.js";
+
+  const feedback = document.getElementById("protocol-feedback");
+  const resetButton = document.getElementById("protocol-reset");
+  const disconnectButton = document.getElementById("protocol-disconnect");
+  const reconnectButton = document.getElementById("protocol-reconnect");
+  const lateButton = document.getElementById("protocol-late");
+  const scenario = document.getElementById("run-scenario");
+  const runStatus = document.getElementById("run-status");
+  const runId = document.getElementById("fixture-run-id");
+  let projection;
+  let connection = "CONNECTED";
+  let replaySource = [];
+
+  function createReplayEvent(seq, eventId, type, payload = {}) {
+    return {
+      schemaVersion: 1,
+      eventId,
+      taskId: "demo-task-001",
+      runId: "demo-run-006",
+      seq,
+      at: new Date("2026-12-01T00:00:00.000Z").toISOString(),
+      type,
+      payload,
+    };
+  }
+
+  function updateProtocolFeedback(message) {
+    feedback.textContent = `${message} 当前 Run：${projection.status}；游标 seq=${projection.lastSeq}；连接=${connection}。`;
+    reconnectButton.disabled = connection !== "OFFLINE";
+    disconnectButton.disabled = connection !== "CONNECTED";
+    lateButton.disabled = !["SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"].includes(projection.status);
+    window.dispatchEvent(new CustomEvent("gwork-fixture-projection", {
+      detail: { status: projection.status, connection, message },
+    }));
+  }
+
+  function resetProtocol() {
+    projection = createRunProjection("demo-task-001", "demo-run-006", "RUNNING", 10);
+    connection = "CONNECTED";
+    replaySource = [];
+    scenario.value = "RUNNING";
+    runStatus.textContent = "执行中（合成预览）";
+    runStatus.className = "status is-running";
+    runId.textContent = "demo-run-006";
+    updateProtocolFeedback("已重置合成 Run，已应用到 seq=10。");
+  }
+
+  resetButton.addEventListener("click", resetProtocol);
+  disconnectButton.addEventListener("click", () => {
+    if (connection !== "CONNECTED") return;
+    connection = "OFFLINE";
+    replaySource = [
+      createReplayEvent(11, "demo-step-11", "step.completed"),
+      createReplayEvent(12, "demo-run-finished-12", "run.finished", { status: "SUCCEEDED" }),
+      createReplayEvent(12, "demo-run-finished-12", "run.finished", { status: "SUCCEEDED" }),
+    ];
+    updateProtocolFeedback("连接已断开；本地事件源暂存 seq=11、12 和一个重复事件，界面尚未应用。");
+  });
+  reconnectButton.addEventListener("click", () => {
+    if (connection !== "OFFLINE") return;
+    connection = "CONNECTED";
+    const replayed = eventsAfterCursor(replaySource, projection.lastSeq);
+    let accepted = 0;
+    let ignored = 0;
+    for (const event of replayed) {
+      const result = applyRunEvent(projection, event);
+      if (result.cursorAdvanced) accepted += 1;
+      else ignored += 1;
+    }
+    scenario.value = projection.status;
+    runId.textContent = projection.runId;
+    if (projection.status === "SUCCEEDED") {
+      runStatus.textContent = "示例已完成";
+      runStatus.className = "status";
+    }
+    updateProtocolFeedback(`按 seq>10 回放 ${replayed.length} 条：游标推进 ${accepted} 条，过滤 ${ignored} 条重复或迟到事件；Run 状态由合成事件推进。`);
+  });
+  lateButton.addEventListener("click", () => {
+    const nextSeq = projection.lastSeq + 1;
+    const result = applyRunEvent(projection, createReplayEvent(nextSeq, `demo-late-${nextSeq}`, "run.started", { status: "RUNNING" }));
+    updateProtocolFeedback(`终态后收到 seq=${nextSeq} 的 RUNNING 事件：${result.reason}；状态保持 ${projection.status}。`);
+  });
+
+  resetProtocol();
 </script>
 </body>
 </html>

@@ -1,0 +1,17 @@
+{
+  "name": "@gwork/task-events",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --allowJs --checkJs --declaration --emitDeclarationOnly -p tsconfig.json",
+    "lint": "biome lint src test",
+    "typecheck": "tsc --allowJs --checkJs --noEmit -p tsconfig.json",
+    "test": "node --test --test-reporter=spec test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  },
+  "exports": "./src/projector.js"
+}
