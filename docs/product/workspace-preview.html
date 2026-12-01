@@ -335,6 +335,10 @@ th,td{padding:10px 8px;border-bottom:1px solid var(--line)}th{background:#edf1f8
       remove.addEventListener("click", () => {
         chosenFiles.splice(index, 1);
         syncAttachmentInput();
+        const remainingRemoveButtons = selectedFiles.querySelectorAll(".remove-file");
+        const nextFocusTarget = remainingRemoveButtons[Math.min(index, remainingRemoveButtons.length - 1)];
+        if (nextFocusTarget) nextFocusTarget.focus();
+        else attachments.focus();
       });
       row.append(info, remove);
       selectedFiles.append(row);
