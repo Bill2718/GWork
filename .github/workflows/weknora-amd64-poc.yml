@@ -1,0 +1,102 @@
+name: WeKnora Linux amd64 POC
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/weknora-amd64-poc.yml
+      - infrastructure/compose/weknora-synthetic/**
+      - infrastructure/images/weknora-redis-synthetic.Dockerfile
+      - packages/weknora-adapter/**
+      - tests/fixtures/procurement/policy.md
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - versions.lock
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-amd64:
+    # Do not execute third-party service containers for untrusted fork PRs.
+    # This job uses no repository secrets and runs only on a trusted push or
+    # an explicit workflow_dispatch.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.3
+      - name: Build adapter and assert Linux amd64 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global pnpm@10.34.9
+          pnpm install --frozen-lockfile
+          pnpm --filter @gwork/weknora-adapter build
+          docker compose version
+          test "$(uname -m)" = x86_64
+
+          project="gwork-weknora-amd64-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          env_file="${RUNNER_TEMP}/weknora-${GITHUB_RUN_ID}.env"
+          override_file="${RUNNER_TEMP}/weknora-${GITHUB_RUN_ID}.yml"
+          compose_file="infrastructure/compose/weknora-synthetic/compose.yml"
+          redis_image="gwork-weknora-redis-synthetic:7.4.12-zlib1.4-r0"
+          umask 077
+          : > "$env_file"
+          compose=(docker compose -p "$project" --env-file "$env_file" -f "$compose_file" -f "$override_file")
+
+          cleanup() {
+            status=$?
+            trap - EXIT
+            set +e
+            if [[ -f "$override_file" ]]; then
+              "${compose[@]}" --profile proxy-poc down -v --remove-orphans
+              down_status=$?
+            else
+              down_status=0
+            fi
+            leftovers="$(docker ps -aq --filter "label=com.docker.compose.project=${project}")"
+            volumes="$(docker volume ls -q --filter "label=com.docker.compose.project=${project}")"
+            networks="$(docker network ls -q --filter "label=com.docker.compose.project=${project}")"
+            if [[ -n "$leftovers$volumes$networks" ]]; then
+              echo "Synthetic Compose resources remain after cleanup" >&2
+              status=1
+            fi
+            if [[ "$down_status" -ne 0 ]]; then status=1; fi
+            rm -f "$env_file" "$override_file"
+            exit "$status"
+          }
+          trap cleanup EXIT
+
+          for name in DB_PASSWORD REDIS_PASSWORD JWT_SECRET SIGNING_KEY; do
+            printf 'GWORK_WEKNORA_%s=%s\n' "$name" "$(openssl rand -hex 32)" >> "$env_file"
+          done
+          printf 'GWORK_WEKNORA_AES_KEY=%s\n' "$(openssl rand -hex 16)" >> "$env_file"
+          cat > "$override_file" <<'YAML'
+          services:
+            app:
+              platform: linux/amd64
+            postgres:
+              platform: linux/amd64
+            redis:
+              platform: linux/amd64
+            embeddings:
+              platform: linux/amd64
+            proxy-probe:
+              platform: linux/amd64
+          YAML
+
+          "${compose[@]}" build --pull redis
+          actual_platform="$(docker image inspect "$redis_image" --format '{{.Os}}/{{.Architecture}}')"
+          echo "Redis candidate platform: ${actual_platform}"
+          test "$actual_platform" = linux/amd64
+
+          "${compose[@]}" --profile proxy-poc up -d --build --wait --wait-timeout 180
+          "${compose[@]}" exec -T embeddings node /probe.mjs
+          "${compose[@]}" exec -T proxy-probe node /proxy-probe.mjs
