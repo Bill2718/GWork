@@ -181,6 +181,55 @@ test("cross-project KBs, documents and forged document scopes fail before upstre
   assert.ok(audit.every(({ outcome }) => outcome === "denied"));
 });
 
+test("revoking a project KB binding immediately fences existing credentials", async (t) => {
+  const server = await startWeKnora(t, upstream());
+  const binding = "user-a:project-a:kb-a";
+  const grants = new Set([binding]);
+  const policy = {
+    async allowedKnowledgeBaseIds(principal, projectId) {
+      return grants.has(`${principal.subjectId}:${projectId}:kb-a`) ? ["kb-a"] : [];
+    },
+    async knowledgeBaseForDocument(principal, projectId, documentId) {
+      return grants.has(`${principal.subjectId}:${projectId}:kb-a`) && knownDocuments.get(documentId) === "kb-a"
+        ? "kb-a"
+        : undefined;
+    },
+  };
+  const { proxy, audit } = makeProxy(server, { policy });
+
+  assert.deepEqual((await proxy.listKnowledgeBases(principalA, "project-a")).map(({ id }) => id), ["kb-a"]);
+  assert.deepEqual((await proxy.listDocuments(principalA, "project-a", "kb-a")).map(({ id }) => id), ["doc-a"]);
+  assert.equal((await proxy.search(principalA, "project-a", "kb-a", { query: "before revoke" })).length, 1);
+  assert.equal((await proxy.readDocument(principalA, "project-a", "doc-a")).id, "doc-a");
+  assert.equal(new TextDecoder().decode((await proxy.downloadDocument(principalA, "project-a", "doc-a")).bytes), "approved content");
+
+  grants.delete(binding);
+  const upstreamCallsAfterRevocation = server.seen.length;
+  assert.deepEqual(await proxy.listKnowledgeBases(principalA, "project-a"), []);
+  await assert.rejects(proxy.listDocuments(principalA, "project-a", "kb-a"), {
+    name: "KnowledgeAccessError", code: "not_found",
+  });
+  await assert.rejects(proxy.search(principalA, "project-a", "kb-a", { query: "after revoke" }), {
+    name: "KnowledgeAccessError", code: "not_found",
+  });
+  await assert.rejects(proxy.readDocument(principalA, "project-a", "doc-a"), {
+    name: "KnowledgeAccessError", code: "not_found",
+  });
+  await assert.rejects(proxy.downloadDocument(principalA, "project-a", "doc-a"), {
+    name: "KnowledgeAccessError", code: "not_found",
+  });
+
+  assert.equal(server.seen.length, upstreamCallsAfterRevocation, "revoked requests must not reach WeKnora");
+  assert.deepEqual(audit.map(({ action, outcome }) => [action, outcome]), [
+    ["list-kbs", "allowed"], ["list-documents", "allowed"], ["search", "allowed"],
+    ["read", "allowed"], ["download", "allowed"], ["list-kbs", "allowed"],
+    ["list-documents", "denied"], ["search", "denied"], ["read", "denied"], ["download", "denied"],
+  ]);
+  assert.ok(!JSON.stringify(audit).includes("approved content"));
+  assert.ok(!JSON.stringify(audit).includes(keyA.apiKey));
+  assert.ok(!JSON.stringify(audit).includes(keyA.externalUserToken));
+});
+
 test("invalid, expired, overbroad and missing credentials fail closed", async (t) => {
   const server = await startWeKnora(t, upstream());
   for (const overrides of [

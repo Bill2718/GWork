@@ -53,9 +53,9 @@ docker compose --env-file "$test_env" --profile proxy-poc -f "$compose" exec -T 
 docker compose --env-file "$test_env" --profile proxy-poc -f "$compose" exec -T proxy-probe node /proxy-probe.mjs
 ```
 
-验收结果：本轮固定镜像 `wechatopenai/weknora-app:v0.9.1` 上，原有直接 API 探针仍通过；新增 adapter 探针对 A/B 两个独立用户、租户、项目与知识库分别完成 list、search、read、download。每个租户 key 均为 `full_access=false`、仅 `retrieve`、仅本租户知识库且一小时过期；每个 external-user token 有效期 10 分钟。逐请求断言确认 adapter 同时传递了对应 tenant API key 与 signed token。对方知识库和文档的项目策略拒绝，以及租户 API key 跨知识库搜索拒绝均通过。探针断言 18 条审计事件仅记录允许/拒绝结果，不含查询文本或凭据。测试完成后销毁临时 compose volumes。
+验收结果：固定镜像 `wechatopenai/weknora-app:v0.9.1` 上，原有直接 API 探针通过；adapter 探针对 A/B 两个独立用户、租户、项目与知识库分别完成 list、search、read、download。每个租户 key 均为 `full_access=false`、仅 `retrieve`、仅本租户知识库且一小时过期；每个 external-user token 有效期 10 分钟。逐请求断言确认 adapter 同时传递了对应 tenant API key 与 signed token。对方知识库和文档的项目策略拒绝，以及租户 API key 跨知识库搜索拒绝均通过。新增撤销场景先以 A 身份成功访问，再撤销内存策略中的 project/KB binding，继续使用同一个 principal 和旧凭据：`listKnowledgeBases` 返回空列表且不调用上游；`listDocuments`、search、read、download 均在上游前拒绝为 `not_found`，审计分别记为 list `allowed`（空结果）及资源操作 `denied`。撤销后 adapter fetcher 调用数不变，审计不含内容标记或凭据。完整探针共断言 23 条审计事件。adapter 单测 14 项、Biome lint 通过。测试在独立 `gwork-weknora-t05-revocation` Compose project 使用随机临时凭证及 internal network 完成，结束后容器、网络与 volumes 均核实清理。
 
-此结果验证 adapter 到 WeKnora v0.9.1 的真实 REST 交互和租户侧能力边界；身份与项目策略仍由探针内存 fixture 提供，尚未接入企业 SSO、GWork 持久化 RBAC/ABAC、生产密钥托管或部署网络。生产必须由 GWork 受控服务按可信主体、WeKnora tenant 和短期 audience 签发 signed token，并从密钥管理服务读取租户 key。该合成探针没有调用 WeKnora Playground token 签发接口，也没有访问现有用户服务或其中配置的凭据。
+此结果验证 adapter 到 WeKnora v0.9.1 的真实 REST 交互、合成授权撤销即时生效和租户侧能力边界；身份与项目策略仍由探针内存 fixture 提供，尚未接入企业 SSO、GWork 持久化 RBAC/ABAC、生产密钥托管或部署网络，不能据此关闭真实服务 T05。生产必须由 GWork 受控服务按可信主体、WeKnora tenant 和短期 audience 签发 signed token，并从密钥管理服务读取租户 key。该合成探针没有调用 WeKnora Playground token 签发接口，也没有访问现有用户服务或其中配置的凭据。原始 Compose logs 保存在本机忽略目录 `.poc/t05-revocation/`，未提交。
 
 ## 2026-12-01 本机用户 WeKnora 只读状态核查
 

@@ -144,7 +144,9 @@ const actors = [
 await Promise.all(actors.map(waitForIndexed));
 
 const bySubject = new Map(actors.map((actor) => [actor.subjectId, actor]));
+const revokedBindings = new Set();
 const propagatedCredentials = new Map(actors.map((actor) => [actor.apiKey, 0]));
+let adapterUpstreamCalls = 0;
 const principal = (actor) => ({
   subjectId: actor.subjectId,
   organizationId: "gwork-synthetic-org",
@@ -153,11 +155,14 @@ const principal = (actor) => ({
 const policy = {
   async allowedKnowledgeBaseIds(caller, projectId) {
     const actor = bySubject.get(caller.subjectId);
-    return actor?.projectId === projectId ? [actor.knowledgeBaseId] : [];
+    return actor?.projectId === projectId && !revokedBindings.has(`${caller.subjectId}:${projectId}`)
+      ? [actor.knowledgeBaseId]
+      : [];
   },
   async knowledgeBaseForDocument(caller, projectId, documentId) {
     const actor = bySubject.get(caller.subjectId);
-    return actor?.projectId === projectId && actor.documentId === documentId
+    return actor?.projectId === projectId && actor.documentId === documentId &&
+      !revokedBindings.has(`${caller.subjectId}:${projectId}`)
       ? actor.knowledgeBaseId
       : undefined;
   },
@@ -192,6 +197,7 @@ const proxy = new WeKnoraReadOnlyProxy({
     assert.ok(actor, "Adapter request must carry one synthetic tenant API key");
     assert.equal(headers.get("x-external-user-token"), actor.externalUserToken);
     propagatedCredentials.set(apiKey, propagatedCredentials.get(apiKey) + 1);
+    adapterUpstreamCalls += 1;
     const target = new URL(url);
     target.hostname = "app";
     return fetch(target, init);
@@ -240,6 +246,45 @@ assert.equal(auditEvents.length, 18);
 assert.deepEqual([...propagatedCredentials.values()], [5, 5]);
 assert.ok(!JSON.stringify(auditEvents).includes("must not run"));
 assert.ok(!JSON.stringify(auditEvents).includes("secret"));
+
+const revokedActor = actors[0];
+const revokedPrincipal = principal(revokedActor);
+const revocationAuditStart = auditEvents.length;
+const upstreamCallsBeforeRevocation = adapterUpstreamCalls;
+revokedBindings.add(`${revokedPrincipal.subjectId}:${revokedActor.projectId}`);
+
+// A list with no currently authorized KBs returns an empty array without an
+// upstream request. Resource-specific reads fail closed with the same old
+// principal and credentials, before the adapter fetcher can reach WeKnora.
+assert.deepEqual(await proxy.listKnowledgeBases(revokedPrincipal, revokedActor.projectId), []);
+await assert.rejects(proxy.listDocuments(revokedPrincipal, revokedActor.projectId, revokedActor.knowledgeBaseId), {
+  name: "KnowledgeAccessError", code: "not_found",
+});
+await assert.rejects(proxy.search(revokedPrincipal, revokedActor.projectId, revokedActor.knowledgeBaseId, {
+  query: revokedActor.marker, documentIds: [revokedActor.documentId],
+}), { name: "KnowledgeAccessError", code: "not_found" });
+await assert.rejects(proxy.readDocument(revokedPrincipal, revokedActor.projectId, revokedActor.documentId), {
+  name: "KnowledgeAccessError", code: "not_found",
+});
+await assert.rejects(proxy.downloadDocument(revokedPrincipal, revokedActor.projectId, revokedActor.documentId), {
+  name: "KnowledgeAccessError", code: "not_found",
+});
+
+assert.equal(adapterUpstreamCalls, upstreamCallsBeforeRevocation, "revoked requests must not reach WeKnora");
+assert.deepEqual(auditEvents.slice(revocationAuditStart).map(({ action, outcome }) => [action, outcome]), [
+  ["list-kbs", "allowed"],
+  ["list-documents", "denied"],
+  ["search", "denied"],
+  ["read", "denied"],
+  ["download", "denied"],
+]);
+const revocationAudit = JSON.stringify(auditEvents.slice(revocationAuditStart));
+assert.ok(!revocationAudit.includes(revokedActor.apiKey));
+assert.ok(!revocationAudit.includes(revokedActor.externalUserToken));
+assert.ok(!revocationAudit.includes(revokedActor.content));
+assert.ok(!revocationAudit.includes(revokedActor.marker));
+assert.equal(auditEvents.length, 23);
+console.log("Revoked project binding: list returned empty; list-documents/search/read/download were denied before upstream");
 
 // Revoke each temporary key before the disposable Compose volumes are removed.
 for (const actor of actors) {
