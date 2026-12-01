@@ -27,6 +27,16 @@ async function waitForOutput(name, message) {
   throw new Error(`Timeout waiting for ${message}: ${await docker("logs", name)}`);
 }
 
+async function waitForExit(name) {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    const state = await status(name);
+    if (!state.Running) return state;
+    await delay(50);
+  }
+  throw new Error(`Timeout waiting for ${name} to exit`);
+}
+
 async function waitForDescendant(directory, id) {
   const path = join(directory, `descendant-started-${id}`);
   const deadline = Date.now() + 10_000;
@@ -115,6 +125,59 @@ test("each synthetic Run has its own container and stopping A leaves B available
     await delay(Math.max(0, markerDelayMs + 250 - (Date.now() - armedAt)));
     await assert.rejects(readFile(join(probeA, "descendant-late-A")), { code: "ENOENT" }, "stopping A must prevent its descendant's delayed marker");
     assert.equal(await readFile(join(probeB, "descendant-late-B"), "utf8"), "still-alive", "B's descendant must remain alive and finish its delayed marker");
+    await docker("exec", b, "node", "-e", "require('node:fs').writeFileSync('/tmp/gwork-run/release', 'B')");
+    assert.equal(await docker("wait", b), "0");
+    assert.ok((await docker("logs", b)).split("\n").includes("COMPLETED B"));
+  } finally {
+    const cleanup = await Promise.allSettled([docker("rm", "--force", a), docker("rm", "--force", b)]);
+    for (const attempt of cleanup) {
+      if (attempt.status === "rejected" && !attempt.reason.stderr?.includes("No such container")) {
+        throw attempt.reason;
+      }
+    }
+    await rm(probeRoot, { recursive: true, force: true });
+  }
+});
+
+test("an abrupt per-Run container kill removes its process tree without stopping B", { timeout: 50_000 }, async () => {
+  const prefix = `gwork-e03-crash-${randomUUID()}`;
+  const a = `${prefix}-a`;
+  const b = `${prefix}-b`;
+  const probeRoot = await mkdtemp(join(tmpdir(), "gwork-container-crash-"));
+  const probeA = join(probeRoot, "a");
+  const probeB = join(probeRoot, "b");
+  await Promise.all([mkdir(probeA), mkdir(probeB)]);
+  await Promise.all([chmod(probeA, 0o777), chmod(probeB, 0o777)]);
+  try {
+    const starts = await Promise.allSettled([startContainer(a, "A", probeA), startContainer(b, "B", probeB)]);
+    for (const start of starts) {
+      if (start.status === "rejected") throw start.reason;
+    }
+    await Promise.all([waitForOutput(a, "READY A"), waitForOutput(b, "READY B")]);
+    const [descendantA, descendantB] = await Promise.all([
+      waitForDescendant(probeA, "A"),
+      waitForDescendant(probeB, "B"),
+    ]);
+    const [lineageA, lineageB] = await Promise.all([
+      waitForLineage(probeA, "A"),
+      waitForLineage(probeB, "B"),
+    ]);
+    assert.ok(descendantA > 0 && descendantB > 0);
+    assert.equal(lineageA.parentPid, lineageA.dshPid, "A's probe process must be a direct DSH CLI child");
+    assert.equal(lineageB.parentPid, lineageB.dshPid, "B's probe process must be a direct DSH CLI child");
+    const armedAt = Date.now();
+    await Promise.all([writeFile(join(probeA, "arm-A"), "arm"), writeFile(join(probeB, "arm-B"), "arm")]);
+    await docker("kill", "--signal", "KILL", a);
+    const exitState = await waitForExit(a);
+    assert.equal(exitState.Status, "exited");
+    assert.ok(exitState.ExitCode !== 0, "the crash probe must be an abnormal exit");
+    assert.ok(!(await docker("logs", a)).includes("COMPLETED A"));
+    assert.equal((await status(b)).Status, "running", "B must remain available after A crashes");
+
+    const markerDelayMs = 5_000;
+    await delay(Math.max(0, markerDelayMs + 250 - (Date.now() - armedAt)));
+    await assert.rejects(readFile(join(probeA, "descendant-late-A")), { code: "ENOENT" }, "A's descendant must not survive an abrupt container kill");
+    assert.equal(await readFile(join(probeB, "descendant-late-B"), "utf8"), "still-alive", "B's descendant must remain available");
     await docker("exec", b, "node", "-e", "require('node:fs').writeFileSync('/tmp/gwork-run/release', 'B')");
     assert.equal(await docker("wait", b), "0");
     assert.ok((await docker("logs", b)).split("\n").includes("COMPLETED B"));

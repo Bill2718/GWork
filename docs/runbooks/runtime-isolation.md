@@ -48,4 +48,10 @@ POC 目标覆盖真实 SDK/API 创建 A/B 两个 sandbox、核对两者确实由
 
 该用例还通过 Cordis fixture 让真实 DSH CLI 启动一个忽略 SIGTERM 的 Node 子进程，并记录 PID/PPID 验证其直接父进程是 DSH。子进程只会在测试专属 bind 临时目录中写延迟 sentinel。停止 A 后验证容器为 exited、A sentinel 未出现；B 的 sentinel 正常出现，B 仍运行并在释放模型响应后完成。当前本机结果：镜像构建通过、容器集成测试 1/1 通过，临时容器和目录已清理。这证明 Docker Desktop per-Run 容器停止边界能清理 DSH 派生后代，不代表 SDK `close()` 自身杀树，也不构成 Linux 强隔离、OpenSandbox/gVisor/Kata 或生产准入证据。
 
+### 突发容器终止回归
+
+2026-12-01 扩展 `tests/integration/container-isolation.mjs`，加入独立 A/B 用例：在两边都启动 DSH 直接子进程并布置延迟 sentinel 后，对 A 执行 `docker kill --signal KILL`；检查 A 状态为 `exited` 且退出码非零、没有 `COMPLETED A` 和迟到 sentinel，B 保持 `running`、自身 sentinel 正常出现并在释放合成响应后以 0 退出。两项容器集成用例本机复跑 2/2 通过；`pnpm lint`、`pnpm typecheck`、`pnpm test` 均通过（Harness Adapter 10 项通过、长测 1 项跳过）。结束后按测试前缀检查，没有遗留 POC 容器或 `/tmp/gwork-container-{stop,crash}-*` 目录。
+
+**边界**：此处突发故障是单个 Run 容器被强制终止，不等于 Worker 进程/宿主故障，也没有产品控制面写入或验证 CANCELLED/INTERRUPTED 事件。因此仅增加 Docker Desktop 容器层异常回收证据；Worker 崩溃后的控制面终态顺序、凭证撤销、孤儿容器清理和 Linux 强隔离仍未验收。该手动集成脚本尚未纳入 GitHub CI。
+
 Docker Sandbox 0.12.0 的本机 microVM 内也完成了八项容器约束自检与三项 SDK 冒烟。模板 digest 为 `sha256:7a248c96459694d181d9d51ffc9e530c0b9a4cb3d1887cc070425336b1fb5115`。加载同一个本地构建产物，VM 默认拒绝出网，VM 内测试容器使用纯回环网络，验证后删除临时 VM。OpenSandbox 与实际企业运行环境仍需按上面的强隔离矩阵验收。
