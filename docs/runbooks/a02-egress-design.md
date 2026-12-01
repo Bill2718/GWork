@@ -43,6 +43,18 @@ OpenSandbox 的 `[secure_runtime]` 是服务端启动配置；一个 Lifecycle S
 3. 两条路径任一无法证明默认拒绝、按 Run 隔离和崩溃回收时，记录阻断并改选已通过同一矩阵的企业 VM/强隔离环境；禁止通过关闭网络策略放行。
 4. POC 通过只更新 A02 的证据状态；T07/T12 还需完整 ACL、凭证撤销顺序、威胁模型和独立审查。
 
+## 锁定版接口核查补充（OpenSandbox 1.3.0）
+
+已基于锁定 commit `8408f65fbee36f6ffc04f04569ecb8cb3164983f` 的本地源码快核 `server/opensandbox_server/services/k8s/create_helpers.py`、`server/opensandbox_server/services/validators.py` 及 `docs/getting-started/configuration.md`：
+
+- Kubernetes workload 创建时由服务端添加系统标签 `opensandbox.io/id=<sandbox_id>`；用户 metadata 不能写入 `opensandbox.io/` 或 `batch-sandbox.sandbox.opensandbox.io/` 保留前缀，因此可作为 CNI 选择器的身份锚点。
+- `metadata_sync_pods` 默认关闭；启用后可把通过校验的普通 metadata 标签同步到专属 BatchSandbox Pod。同步写入不是跨资源原子操作，Pod 重建需相应 controller 更新；CNI 策略收敛可以异步发生。
+- OpenSandbox 不负责创建/更新 Kubernetes NetworkPolicy。锁定版提供 workload 标签和网络策略请求接口，不能据此假设服务端会替 GWork 建立 per-Run CNI policy 或保证策略先于 workload 生效。
+
+因此路径 B 的第一项合成验证应先在专用 namespace 预置 default-deny，再创建两个真实 OpenSandbox K8s sandbox，等待实际 Pod 出现并检查各自 `opensandbox.io/id`，由独立测试 harness 按系统 ID 创建只允许测试目标的 Cilium policy；需要验证默认拒绝、A/B 双向互不可达、允许目标仅对指定 Run 可达、删除 Run 后 policy 清理、Pod 重建、协调器/控制器中断时保持拒绝。此测试若成功，只能证明固定标签可供外部协调器构建 CNI 选择器且网络策略在该集群中生效；它不能证明 GWork 已实现该协调器、授权绑定、策略生命周期或生产 fail-closed。策略协调器及其 RBAC、身份来源和崩溃回收仍需单独设计、实现与安全验收。
+
+当前本机没有 Kubernetes context；Docker Desktop 只登记 `runc`，未发现本机 QEMU/Kata 工具链。因此这组 K8s CNI 检查无法在当前本机完成。此前讨论的 GitHub-hosted KinD/Cilium 只能作为后续无密钥技术烟测候选，未经明确切换验收环境前不得把它计作用户要求的本机合成验证或 A02 准入证据。
+
 ## 上游依据（锁定版本）
 
 - [OpenSandbox secure-container guide @ `8408f65f`](https://github.com/opensandbox-group/OpenSandbox/blob/8408f65fbee36f6ffc04f04569ecb8cb3164983/docs/guides/secure-container.md)：Kata + egress sidecar、gVisor+CNI FQDN 备选、HTTP 400 限制、服务端 runtime profile 与 Kubernetes RuntimeClass 验证。
