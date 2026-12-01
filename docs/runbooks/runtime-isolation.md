@@ -61,3 +61,19 @@ Docker Sandbox 0.12.0 的本机 microVM 内也完成了八项容器约束自检�
 2026-12-01 复核本机仍无 Kubernetes context，Docker Desktop 只登记 runc 系列运行时。按上述固定模板在独立临时目录尝试创建两个 Docker Sandbox。宿主镜像缓存有该 digest，但 CLI 带 `--pull-template never` 仍出现拉取流程。一次有界重试实际下载和解包了镜像层，首个实例在 120 秒内未创建完成。终止后 CLI 报告创建已中断，核对无测试 Sandbox 或临时目录残留。
 
 此次未进入双实例工作区、进程和 Stop 验证，未发出网络探针。该结果给出本机候选的模板初始化观察，A02、T07、T12 的目标环境准入状态保持未通过。
+
+## T12 本机并发与限额子项
+
+使用已有 DSH 冒烟镜像，按镜像 ID 启动独立 Linux 容器。每个容器连接各自回环 Messages fixture，由官方 SDK 发起请求并保持模型流打开。所有 Run 就绪后开始计算共同持流时间。首个 Run 单独释放，确认退出成功时其余 Run 仍在等待，再释放其他 Run。每个 Run 回读同一容器内绝对路径上的独有标识并核对 SDK 响应。每个容器核查实际 OCI runtime、无外网、非 root、96 MiB 内存、禁用 swap、0.25 CPU 和 64 PID。测试记录单 Run 观测峰值并按本次专用标签核对清理。
+
+```sh
+GWORK_T12_COUNT=2 node tests/integration/container-concurrency.mjs
+GWORK_T12_COUNT=14 node tests/integration/container-concurrency.mjs
+node tests/integration/container-concurrency.mjs
+```
+
+默认运行 20 个。2 Run 的资源试跑持流至少 1 秒，3–20 个 Run 持流至少 30 秒。这些时长是本机取证窗口。测试启动前读取 Docker VM 的可用内存，按每 Run 96 MiB 并保留 768 MiB 余量计算。出现内存不足时在创建负载前退出。启动分批进行，只有全部实际模型流就绪才开始共同计时。
+
+2026-12-01 在 Docker Desktop Linux/arm64 的 `runc` 上复测。20 Run 入口在启动前读到 2,153 MiB 可用内存，低于 2,688 MiB 预检门槛。14 Run 负载启动时可用内存为 2,169 MiB，实测共同持流 30.376 秒，14 个 Run 均正常完成。首个 Run 完成时其余 13 个仍在等待。单 Run 最大观测内存峰值为 78,880,768 字节（75.2 MiB），所有 Run 的配置与有效 cgroup 限额一致。镜像 ID 为 `sha256:28b69db476e5fcc52eff962b90516fcbee9436f9aecfc878da5a15c8726a6d42`。临时容器已按标签确认清理，原阶段一工作台仍返回 HTTP 200。原始结果见本机 `.poc/stage-two/t12-concurrency-runc.log`。
+
+该结果覆盖本机持流重叠、单 Run 独立完成、工作区标识及配置限额。T12 仍需在目标强隔离与实际调度环境验证 20 个 Run、资源超限时的行为、两种企业授权身份和回收。此合成测试不计入目标出口策略或企业身份验收。
