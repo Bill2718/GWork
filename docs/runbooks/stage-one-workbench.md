@@ -40,3 +40,5 @@ bash tests/workbench/run.sh verify
 | 相关合成能力 | WeKnora 办公制度原文与双身份撤权通过，采购 MCP 与 Office 回归通过。参见 [知识验证](weknora-synthetic.md#办公制度问答) 和 [采购回归](procurement-poc.md) |
 
 本轮 `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 和独立工作台验证在官方 Node.js 24.22.3 上通过。工作台验证纳入 CI。上述结果覆盖固定合成样例和当前环境。生产身份、企业强隔离、真实模型质量、文件上传与原生 Office 批量兼容继续按阶段二验收。
+
+从备份恢复到一套新数据库与成果目录的演练见 [T14 恢复记录](workbench-recovery.md)。

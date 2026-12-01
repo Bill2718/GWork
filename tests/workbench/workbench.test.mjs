@@ -5,35 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { openLocalStore } from "../../packages/task-events/src/local-store.js";
 import { applyRunEvent, createRunProjection } from "../../packages/task-events/src/projector.js";
+import { browserSession, stream } from "./http-fixtures.mjs";
 import { startWorkbench } from "./server.mjs";
-
-async function browserSession(url) {
-  const response = await fetch(url);
-  assert.equal(response.status, 200);
-  const cookie = response.headers.get("set-cookie")?.split(";")[0];
-  assert.match(cookie, /^gwork_demo=[0-9a-f-]+$/u);
-  assert.match(await response.text(), /GWork/u);
-  return cookie;
-}
-
-async function* stream(response) {
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get("content-type"), /^text\/event-stream/u);
-  let pending = "";
-  for await (const text of response.body.pipeThrough(new TextDecoderStream())) {
-    pending += text;
-    let separator = pending.indexOf("\n\n");
-    while (separator >= 0) {
-      const [id, data] = pending.slice(0, separator).split("\n");
-      pending = pending.slice(separator + 2);
-      const event = JSON.parse(data.slice("data: ".length));
-      assert.equal(id, `id: ${event.seq}`);
-      yield event;
-      separator = pending.indexOf("\n\n");
-    }
-  }
-  assert.equal(pending, "");
-}
 
 test("workbench submits, reconnects, downloads and survives a server restart", { timeout: 150_000 }, async () => {
   const options = {
