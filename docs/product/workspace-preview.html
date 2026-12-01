@@ -466,6 +466,7 @@ th,td{padding:10px 8px;border-bottom:1px solid var(--line)}th{background:#edf1f8
   unconfirmedStopButton.addEventListener("click", () => {
     fixture.stop = "UNCONFIRMED";
     renderRunFixture("停止请求尚未得到退出确认；仍处于停止中。");
+    runFeedback.focus();
   });
   disconnectButton.addEventListener("click", () => {
     fixture.connection = "OFFLINE";
@@ -483,7 +484,8 @@ th,td{padding:10px 8px;border-bottom:1px solid var(--line)}th{background:#edf1f8
     fixture.connection = "CONNECTED";
     fixture.stop = "NONE";
     runScenario.value = "QUEUED";
-    renderRunFixture("已开始新的合成 Run；Run 标识已更换。")
+    renderRunFixture("已开始新的合成 Run；Run 标识已更换。");
+    runFeedback.focus();
   });
   renderRunFixture();
   filesButton.addEventListener("click", () => openView("output"));
