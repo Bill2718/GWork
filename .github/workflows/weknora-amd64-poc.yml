@@ -46,7 +46,7 @@ jobs:
           env_file="${RUNNER_TEMP}/weknora-${GITHUB_RUN_ID}.env"
           override_file="${RUNNER_TEMP}/weknora-${GITHUB_RUN_ID}.yml"
           compose_file="infrastructure/compose/weknora-synthetic/compose.yml"
-          redis_image="gwork-weknora-redis-synthetic:7.4.12-zlib1.4-r0"
+          redis_image="gwork-weknora-redis-synthetic:7.4.12-zlib1.4-r0-openssl3.5.9-r2"
           umask 077
           : > "$env_file"
           compose=(docker compose -p "$project" --env-file "$env_file" -f "$compose_file" -f "$override_file")

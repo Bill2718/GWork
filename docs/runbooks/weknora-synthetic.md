@@ -1,6 +1,6 @@
 # G1 · WeKnora 合成知识库验证
 
-固定 WeKnora v0.9.1、ParadeDB 0.27.1-pg17 与 Redis 7.4.12 官方基镜像。合成环境中的 Redis 由 [专用 Dockerfile](../../infrastructure/images/weknora-redis-synthetic.Dockerfile) 基于锁定官方 digest，将 Alpine v3.22 官方签名 zlib 更新到 `1.4-r0`；包版本、aarch64/amd64 SHA-256 和 APKINDEX SHA-256 见 `versions.lock`。该派生镜像仅用于本机合成 WeKnora POC，不是上游发布镜像或生产锁定镜像。所有连接走内部 Docker 网络，采用 Markdown 文件与确定性向量 fixture。WeKnora 实际执行文件保存、解析、索引、检索和下载。数据服务升级属于可销毁的合成 POC 环境；不对已有数据库卷执行 PostgreSQL 大版本迁移。
+固定 WeKnora v0.9.1、ParadeDB 0.27.1-pg17 与 Redis 7.4.12 官方基镜像。合成环境中的 Redis 由 [专用 Dockerfile](../../infrastructure/images/weknora-redis-synthetic.Dockerfile) 基于锁定官方 digest，将 Alpine v3.22 官方签名的 zlib 更新到 `1.4-r0`，并将 `libcrypto3`/`libssl3` 更新到 `3.5.9-r2`；包版本、aarch64/amd64 SHA-256 和 APKINDEX SHA-256 见 `versions.lock`。该派生镜像仅用于本机合成 WeKnora POC，不是上游发布镜像或生产锁定镜像。所有连接走内部 Docker 网络，采用 Markdown 文件与确定性向量 fixture。WeKnora 实际执行文件保存、解析、索引、检索和下载。数据服务升级属于可销毁的合成 POC 环境；不对已有数据库卷执行 PostgreSQL 大版本迁移。
 
 ## 运行方式
 

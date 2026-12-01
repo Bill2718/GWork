@@ -51,7 +51,7 @@ services:
       retries: 20
     networks: [synthetic]
   redis:
-    image: gwork-weknora-redis-synthetic:7.4.12-zlib1.4-r0
+    image: gwork-weknora-redis-synthetic:7.4.12-zlib1.4-r0-openssl3.5.9-r2
     build:
       context: ../../..
       dockerfile: infrastructure/images/weknora-redis-synthetic.Dockerfile
