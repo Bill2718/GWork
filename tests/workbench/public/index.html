@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GWork · 项目周报工作台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/workbench.js"></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">跳到工作区</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="mark" aria-hidden="true">G</span>GWork</div>
+      <nav aria-label="工作台">
+        <button class="nav-button" id="nav-home" type="button" aria-current="page">
+          <span aria-hidden="true">＋</span> 新建任务
+        </button>
+        <div id="recent-task" class="recent-task" hidden>
+          <h2>当前任务</h2>
+          <button class="nav-button" id="nav-run" type="button">整理项目周报</button>
+        </div>
+      </nav>
+      <div class="sidebar-foot">本机环境 · 合成资料</div>
+    </aside>
+
+    <main id="workspace" class="workspace" tabindex="-1">
+      <header class="topbar">
+        <p id="page-label">新建任务</p>
+        <button class="secondary" id="toggle-output" type="button" aria-controls="output" aria-expanded="true">收起成果</button>
+      </header>
+      <div class="workspace-grid" id="workspace-grid">
+        <div class="task-area">
+          <section class="task-content home" id="home" aria-labelledby="home-title">
+            <h1 id="home-title" tabindex="-1">新建工作任务</h1>
+            <p class="intro">根据项目进度和例会记录，整理一份可编辑的周报和风险清单。</p>
+            <form id="task-form" aria-labelledby="task-title">
+              <h2 id="task-title">整理项目周报</h2>
+              <p class="muted">办公协作试点项目</p>
+              <h3>合成任务资料</h3>
+              <ul class="source-list">
+                <li><span class="file-type" aria-hidden="true">CSV</span><span>项目进度表 <code>progress.csv</code></span></li>
+                <li><span class="file-type" aria-hidden="true">MD</span><span>项目例会记录 <code>meeting.md</code></span></li>
+              </ul>
+              <div class="form-footer">
+                <p class="muted">官方 DSH SDK · 本机合成模型</p>
+                <button class="primary" id="submit-task" type="submit">提交任务</button>
+              </div>
+              <p class="feedback" id="submit-feedback" role="status" hidden></p>
+            </form>
+          </section>
+
+          <section class="task-content" id="execution" aria-labelledby="run-title" hidden>
+            <div class="run-heading">
+              <h1 id="run-title" tabindex="-1">整理项目周报</h1>
+              <span id="run-state" class="run-state" role="status">正在查询</span>
+            </div>
+            <p class="intro">办公协作试点项目</p>
+            <p class="run-id"><span>Run</span> <code id="run-id"></code></p>
+            <p class="feedback" id="connection-state" role="status" hidden></p>
+            <button class="secondary retry" id="retry-connection" type="button" hidden>重新连接</button>
+            <h2 class="timeline-title">执行记录</h2>
+            <p id="timeline-empty" class="muted">正在读取执行事件。</p>
+            <ol class="timeline" id="timeline"></ol>
+          </section>
+        </div>
+
+        <section class="output" id="output" aria-labelledby="output-title">
+          <header class="output-heading">
+            <h2 id="output-title" tabindex="-1">成果工作台</h2>
+            <button class="secondary" id="hide-output" type="button">收起</button>
+          </header>
+          <p id="output-message" class="muted">提交任务后，可在这里查看经校验的成果。</p>
+          <ul class="artifact-list" id="artifacts" aria-label="成果文件" hidden></ul>
+          <section class="preview" id="preview" aria-labelledby="preview-title" hidden>
+            <h3 id="preview-title">结果摘要</h3>
+            <dl class="metrics">
+              <div><dt>任务总数</dt><dd id="metric-total"></dd></div>
+              <div><dt>已完成</dt><dd id="metric-completed"></dd></div>
+              <div><dt>逾期风险</dt><dd id="metric-risks"></dd></div>
+            </dl>
+            <h4>风险清单</h4>
+            <ul id="risks" class="preview-list"></ul>
+            <h4>会议决定</h4>
+            <ul id="decisions" class="preview-list"></ul>
+          </section>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

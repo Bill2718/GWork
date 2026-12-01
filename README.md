@@ -28,6 +28,15 @@ GWORK_SDK_SOAK=1 pnpm --filter @gwork/harness-adapter test
 
 ## 通用办公验证
 
+运行阶段一本机工作台（需要已启动 Docker、Node.js 24.22.3、pnpm 和 uv）：
+
+```sh
+pnpm install --frozen-lockfile
+bash tests/workbench/run.sh serve
+```
+
+在浏览器打开 `http://127.0.0.1:5188`，发起周报，查看执行记录和成果。操作与验证命令见 [阶段一工作台](docs/runbooks/stage-one-workbench.md)。
+
 项目周报流程通过官方 DSH 与回环模型 fixture，读取合成项目资料，核对执行结果，生成可编辑 DOCX 和 XLSX。办公制度问答使用独立的合成 WeKnora 双空间验证权限、引用与原文。
 
 - [项目周报与进度分析](docs/runbooks/project-weekly-poc.md)

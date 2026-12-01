@@ -145,6 +145,7 @@ async function main(output) {
         sdk,
         input: inputNames.map((file, index) => ({ file, sha256: digest(inputs[index]) })),
         checks: { sourceFactsMatch: true, inputFilesUnchanged: true, readback },
+        report: payload,
         artifacts: outputEvidence,
       };
       await writeFile(join(output, "evidence.json"), `${JSON.stringify(evidence, null, 2)}\n`, { flag: "wx" });
