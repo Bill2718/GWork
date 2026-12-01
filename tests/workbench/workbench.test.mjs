@@ -54,21 +54,25 @@ test("workbench submits, reconnects, downloads and survives a server restart", {
       observed.push(event);
     }
     assert.deepEqual(observed.map(({ type }) => type), [
-      "run.starting", "run.started", "artifact.created", "artifact.created", "run.finished",
+      "run.starting", "run.started",
+      "artifact.created", "artifact.created", "artifact.created", "artifact.created",
+      "run.finished",
     ]);
     assert.equal(projection.status, "SUCCEEDED");
-    assert.equal(projection.lastSeq, 6);
+    assert.equal(projection.lastSeq, 8);
     for await (const event of stream(await get(`${endpoint}/events`))) {
       assert.equal(applyRunEvent(projection, event).cursorAdvanced, false);
     }
     const data = await (await get(endpoint)).json();
     assert.equal(data.status, "SUCCEEDED");
-    assert.equal(data.lastSeq, 6);
+    assert.equal(data.lastSeq, 8);
     assert.equal(data.preview.total, 5);
     assert.equal(data.preview.completed, 2);
     assert.deepEqual(data.preview.risks.map(({ id }) => id), ["P-02", "P-05"]);
     assert.deepEqual(data.preview.decisions.map(({ source }) => source), ["meeting.md#D-01", "meeting.md#D-02"]);
-    assert.deepEqual(data.artifacts.map(({ name }) => name), ["weekly-report.docx", "risk-register.xlsx"]);
+    assert.deepEqual(data.artifacts.map(({ name }) => name), [
+      "weekly-report.docx", "risk-register.xlsx", "weekly-brief.pptx", "weekly-report.pdf",
+    ]);
     for (const { name, sha256 } of data.artifacts) {
       const committed = observed.find(({ type, payload }) => type === "artifact.created" && payload.name === name);
       assert.equal(committed.payload.sha256, sha256);
@@ -77,7 +81,12 @@ test("workbench submits, reconnects, downloads and survives a server restart", {
       assert.equal(response.status, 200);
       assert.equal(response.headers.get("content-disposition"), `attachment; filename="${name}"`);
       const bytes = Buffer.from(await response.arrayBuffer());
-      assert.equal(bytes.subarray(0, 2).toString(), "PK");
+      if (name.endsWith(".pdf")) {
+        assert.equal(response.headers.get("content-type"), "application/pdf");
+        assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+      } else {
+        assert.equal(bytes.subarray(0, 2).toString(), "PK");
+      }
       assert.equal(createHash("sha256").update(bytes).digest("hex"), sha256);
     }
     assert.equal((await get(`${endpoint}/files/evidence.json`)).status, 404);

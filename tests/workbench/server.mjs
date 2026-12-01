@@ -8,15 +8,12 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { openLocalStore } from "../../packages/task-events/src/local-store.js";
+import { weeklyArtifacts } from "../integration/weekly-artifact-catalog.mjs";
 
 const execute = promisify(execFile);
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const terminal = new Set(["SUCCEEDED", "FAILED", "INTERRUPTED", "CANCELLED"]);
-const documentTypes = new Map([
-  ["weekly-report.docx", ["项目周报", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]],
-  ["risk-register.xlsx", ["进度与风险清单", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]],
-]);
 const staticFiles = new Map([
   ["/", ["tests/workbench/public/index.html", "text/html; charset=utf-8"]],
   ["/style.css", ["tests/workbench/public/style.css", "text/css; charset=utf-8"]],
@@ -53,15 +50,17 @@ async function getRequestId(request) {
 async function verifiedReport(directory) {
   const manifest = await readFile(join(directory, "evidence.json"));
   const evidence = JSON.parse(manifest.toString("utf8"));
+  const schema = evidence.artifactSchemaVersion === undefined ? 1 : evidence.artifactSchemaVersion;
+  const expectedFiles = schema === 1 ? weeklyArtifacts.slice(0, 2) : weeklyArtifacts;
   if (evidence.scenario !== "project-weekly" || evidence.model !== "synthetic-messages-loopback" ||
       evidence.sdk.terminal.reason !== "completed" || evidence.checks.sourceFactsMatch !== true ||
-      evidence.checks.inputFilesUnchanged !== true || evidence.checks.readback.docx !== true ||
-      evidence.checks.readback.xlsx !== true ||
-      !evidence.report || evidence.artifacts.length !== documentTypes.size) {
+      evidence.checks.inputFilesUnchanged !== true || (schema !== 1 && schema !== 2) ||
+      !evidence.report || evidence.artifacts.length !== expectedFiles.length ||
+      expectedFiles.some(({ format }) => evidence.checks.readback[format] !== true)) {
     throw new Error("Invalid report evidence");
   }
   const files = new Map();
-  for (const [name, [label, contentType]] of documentTypes) {
+  for (const { name, label, contentType } of expectedFiles) {
     const expected = evidence.artifacts.find(({ file }) => file === name);
     const bytes = await readFile(join(directory, name));
     const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -75,8 +74,9 @@ async function verifiedReport(directory) {
 
 async function committedReport(store, scope, runId, directory) {
   const committed = await store.readEvents(scope, runId, 0, "artifact.created");
-  if (committed?.length !== documentTypes.size) throw new Error("Artifact records unavailable");
+  if (!committed) throw new Error("Artifact records unavailable");
   const report = await verifiedReport(directory);
+  if (committed.length !== report.files.size) throw new Error("Artifact records incomplete");
   for (const [name, { sha256 }] of report.files) {
     if (!committed.some(({ payload }) =>
       payload.name === name && payload.sha256 === sha256 && payload.manifestSha256 === report.manifestSha256)) {

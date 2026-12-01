@@ -114,7 +114,7 @@ function renderArtifacts(run) {
   const list = byId("artifacts");
   list.replaceChildren();
   for (const artifact of artifacts) {
-    if (typeof artifact.name !== "string" || !/^[\w.-]+\.(docx|xlsx)$/.test(artifact.name)) continue;
+    if (typeof artifact.name !== "string" || !/^[\w.-]+\.(docx|xlsx|pptx|pdf)$/u.test(artifact.name)) continue;
     const item = element("li");
     const description = element("div");
     const title = element("strong", artifact.label ?? artifact.name);

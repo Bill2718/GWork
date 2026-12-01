@@ -1,4 +1,4 @@
-"""Write and verify editable Office files for the synthetic weekly-report POC."""
+"""Write and verify four files for the synthetic weekly-report POC."""
 
 import argparse
 import json
@@ -10,6 +10,7 @@ from docx.shared import Inches, Pt, RGBColor
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+from weekly_brief_artifacts import write_pdf, write_pptx
 
 
 FONT = "PingFang SC"
@@ -160,9 +161,13 @@ def main():
     )
     write_docx(args.out / "weekly-report.docx", *contents)
     write_xlsx(args.out / "risk-register.xlsx", *contents)
+    write_pptx(args.out / "weekly-brief.pptx", *contents)
+    write_pdf(args.out / "weekly-report.pdf", *contents)
     print(json.dumps({
         "docx": True,
         "xlsx": True,
+        "pptx": True,
+        "pdf": True,
         "risks": len(risks) - 1,
         "decisions": len(decisions) - 1,
     }))

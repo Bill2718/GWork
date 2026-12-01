@@ -9,12 +9,12 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { DshPocRun } from "../../packages/harness-adapter/dist/poc.js";
 import { writeReply } from "../../packages/harness-adapter/test/fixtures/messages.mjs";
+import { weeklyArtifacts } from "./weekly-artifact-catalog.mjs";
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const fixture = join(root, "tests/fixtures/project-weekly");
 const inputNames = ["progress.csv", "meeting.md", "model-reply.json"];
-const artifacts = ["weekly-report.docx", "risk-register.xlsx"];
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 // The CSV fixture uses unquoted, comma-free fields and ISO calendar dates.
@@ -128,17 +128,19 @@ async function main(output) {
       ], { cwd: root, timeout: 60_000 });
       const readback = JSON.parse(stdout);
       assert.deepEqual(readback, {
-        docx: true, xlsx: true, risks: payload.risks.length, decisions: payload.decisions.length,
+        docx: true, xlsx: true, pptx: true, pdf: true,
+        risks: payload.risks.length, decisions: payload.decisions.length,
       });
-      const outputEvidence = await Promise.all(artifacts.map(async (file) => {
-        const bytes = await readFile(join(output, file));
-        return { file, sha256: digest(bytes), size: bytes.length };
+      const outputEvidence = await Promise.all(weeklyArtifacts.map(async ({ name }) => {
+        const bytes = await readFile(join(output, name));
+        return { file: name, sha256: digest(bytes), size: bytes.length };
       }));
       for (const [index, name] of inputNames.entries()) {
         assert.deepEqual(await readFile(join(fixture, name)), inputs[index], "Input fixture changed");
       }
       const evidence = {
         scenario: "project-weekly",
+        artifactSchemaVersion: 2,
         model: "synthetic-messages-loopback",
         node: process.version,
         dsh: { tag: lock.dsh.tag, cli: lock.dsh.cli, sdk: lock.dsh.sdk },

@@ -112,7 +112,7 @@ test("restores committed runs, session boundaries and Office files into an empty
       const events = await collectEvents(sourceApp, cookie, path);
       assert.equal(events.at(-1)?.payload.status, "SUCCEEDED");
       const state = await snapshot(sourceApp, cookie, path);
-      assert.equal(state.files.length, 2);
+      assert.equal(state.files.length, 4);
       assert.equal(state.run.preview.total, 5);
       customers.push({ cookie, requestId, run, path, events, state });
     }

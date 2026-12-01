@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import { cp, mkdir } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { openLocalStore } from "../../packages/task-events/src/local-store.js";
@@ -43,7 +43,7 @@ async function createOfficeArtifacts(app, cookie) {
     if (event.type === "run.finished") finished = event;
   }
   assert.equal(finished?.payload.status, "SUCCEEDED");
-  assert.equal(artifacts.length, 2);
+  assert.equal(artifacts.length, 4);
   return { runId, artifacts };
 }
 
@@ -63,12 +63,27 @@ async function seedReplayRun(connectionString, outputRoot, cookie, source) {
       // A malformed terminal transition must neither stop the stream nor change state.
       if (step === 66) await append("run.finished", { status: "RUNNING" });
     }
-    for (const artifact of source.artifacts) await append("artifact.created", artifact);
+    // Keep this long replay fixture on the original two-file manifest contract.
+    const sourceDirectory = join(outputRoot, source.runId);
+    const targetDirectory = join(outputRoot, run.runId);
+    const legacy = JSON.parse(await readFile(join(sourceDirectory, "evidence.json"), "utf8"));
+    assert.equal(legacy.artifactSchemaVersion, 2);
+    delete legacy.artifactSchemaVersion;
+    delete legacy.checks.readback.pptx;
+    delete legacy.checks.readback.pdf;
+    const legacyNames = new Set(["weekly-report.docx", "risk-register.xlsx"]);
+    legacy.artifacts = legacy.artifacts.filter(({ file }) => legacyNames.has(file));
+    await mkdir(targetDirectory, { mode: 0o700 });
+    for (const name of legacyNames) await cp(join(sourceDirectory, name), join(targetDirectory, name), { errorOnExist: true, force: false });
+    const manifest = JSON.stringify(legacy);
+    const manifestSha256 = createHash("sha256").update(manifest).digest("hex");
+    await writeFile(join(targetDirectory, "evidence.json"), manifest, { flag: "wx" });
+    const artifacts = source.artifacts.filter(({ name }) => legacyNames.has(name));
+    for (const artifact of artifacts) await append("artifact.created", { ...artifact, manifestSha256 });
     await append("run.finished", { status: "SUCCEEDED" });
     await append("run.started", {});
     await append("usage.updated", { tokens: 123 });
-    await cp(join(outputRoot, source.runId), join(outputRoot, run.runId), { recursive: true, force: false, errorOnExist: true });
-    return { ...run, committed };
+    return { ...run, committed, artifacts };
   } finally {
     await store.close();
   }
@@ -139,7 +154,7 @@ test("SSE replays a long run across disconnects and a restart without losing its
     assert.equal(data.lastSeq, run.committed.length);
     assert.equal(data.artifactError, undefined);
     assert.equal(data.artifacts.length, 2, "Artifacts committed past the first page must be available");
-    for (const artifact of source.artifacts) {
+    for (const artifact of run.artifacts) {
       assert.equal((await get(app.url, other, `${path}/files/${artifact.name}`)).status, 404);
       const download = await get(app.url, owner, `${path}/files/${artifact.name}`);
       assert.equal(download.status, 200);
