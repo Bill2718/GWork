@@ -55,3 +55,9 @@ POC 目标覆盖真实 SDK/API 创建 A/B 两个 sandbox、核对两者确实由
 **边界**：此处突发故障是单个 Run 容器被强制终止，不等于 Worker 进程/宿主故障，也没有产品控制面写入或验证 CANCELLED/INTERRUPTED 事件。因此仅增加 Docker Desktop 容器层异常回收证据；Worker 崩溃后的控制面终态顺序、凭证撤销、孤儿容器清理和 Linux 强隔离仍未验收。该手动集成脚本尚未纳入 GitHub CI。
 
 Docker Sandbox 0.12.0 的本机 microVM 内也完成了八项容器约束自检与三项 SDK 冒烟。模板 digest 为 `sha256:7a248c96459694d181d9d51ffc9e530c0b9a4cb3d1887cc070425336b1fb5115`。加载同一个本地构建产物，VM 默认拒绝出网，VM 内测试容器使用纯回环网络，验证后删除临时 VM。OpenSandbox 与实际企业运行环境仍需按上面的强隔离矩阵验收。
+
+### 阶段二本机双 microVM 尝试
+
+2026-12-01 复核本机仍无 Kubernetes context，Docker Desktop 只登记 runc 系列运行时。按上述固定模板在独立临时目录尝试创建两个 Docker Sandbox。宿主镜像缓存有该 digest，但 CLI 带 `--pull-template never` 仍出现拉取流程。一次有界重试实际下载和解包了镜像层，首个实例在 120 秒内未创建完成。终止后 CLI 报告创建已中断，核对无测试 Sandbox 或临时目录残留。
+
+此次未进入双实例工作区、进程和 Stop 验证，未发出网络探针。该结果给出本机候选的模板初始化观察，A02、T07、T12 的目标环境准入状态保持未通过。
