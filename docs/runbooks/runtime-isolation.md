@@ -24,6 +24,14 @@ docker run --rm --pull=never --network none --read-only \
 - [固定版本的安全运行时指引](https://github.com/opensandbox-group/OpenSandbox/blob/8408f65fbee36f6ffc04f04569ecb8cb3164983f/docs/guides/secure-container.md)
 - [OpenSandbox 1.3.0 发布记录](https://github.com/opensandbox-group/OpenSandbox/releases/tag/release-1.3.0)
 
+### 受控 Linux runsc API POC
+
+新增手动 workflow [OpenSandbox gVisor Linux POC](../../.github/workflows/opensandbox-gvisor-poc.yml)，只允许在 `codex/g1-approval-deadline` 分支由受信提交触发，不传入仓库密钥。它锁定 OpenSandbox commit `8408f65fbee36f6ffc04f04569ecb8cb3164983f`、gVisor `release-20261123.2` x86_64 官方归档及 SHA-256、OpenSandbox execd v1.1.0 amd64 manifest digest 和 BusyBox 1.37.0 amd64 manifest digest。运行时先检查 runner 架构/kernel、校验官方 `SHA256SUMS` 文件和运行时归档，再注册 `runsc` 并实际 `docker inspect` OpenSandbox API 创建的 sandbox `HostConfig.Runtime`。
+
+POC 目标覆盖真实 SDK/API 创建 A/B 两个 sandbox、核对两者确实由 runsc 执行、在同一绝对路径验证工作区隔离、设置并检查 CPU/内存限额、销毁 A 后确认 A 容器消失且 B 继续运行，最后确认测试标记容器已回收。原始脚本为 [`opensandbox-gvisor-poc.py`](../../tests/integration/opensandbox-gvisor-poc.py)。工作流尚未运行，结果待验收；GitHub hosted runner 的 OS/kernel 镜像会变动，因此日志会记录实际 kernel、Docker 和 runsc 版本。
+
+**明确限制**：锁定的 OpenSandbox 安全运行时指南指出 gVisor 不支持该版本 egress sidecar 所需的 NAT 表；`secure_runtime.type="gvisor"` 与 sandbox `network_policy` 组合会被拒绝。因此这个 runsc POC 不配置 sandbox 网络策略，也不声称验证跨 Run 网络隔离或出口 allowlist。A02/T07/T12 仍需在受控独立 Linux/Kubernetes 环境解决出口策略组合、Worker 崩溃回收、强隔离、撤权顺序并完成独立安全审查；若采用 Kata，还需具备 KVM 的环境。OpenSandbox server 是 server-level runtime profile，不能由单次 create 请求切换运行时。
+
 | 验证 | 目标证据 |
 | --- | --- |
 | 创建两次 Run | 独立隔离环境、工作区、进程、存储和凭证 |

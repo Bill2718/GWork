@@ -1,0 +1,180 @@
+name: OpenSandbox gVisor Linux POC
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  opensandbox-gvisor-amd64:
+    # Manual, trusted-branch-only experiment. No repository secrets are used.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/g1-approval-deadline'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          version: 0.12.10
+
+      - name: Install hash-verified gVisor runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          kernel_major="$(uname -r | cut -d. -f1)"
+          kernel_minor="$(uname -r | cut -d. -f2)"
+          test "$kernel_major" -gt 5 || { test "$kernel_major" -eq 5 && test "$kernel_minor" -ge 6; }
+          docker info >/dev/null
+          echo "Runner kernel: $(uname -r)"
+          echo "Runner Docker: $(docker version --format '{{.Server.Version}}')"
+
+          archive="${RUNNER_TEMP}/gvisor-x86_64.tar.bz2"
+          sums="${RUNNER_TEMP}/gvisor-SHA256SUMS"
+          release_url="https://github.com/google/gvisor/releases/download/release-20261123.2"
+          curl --fail --location --silent --show-error "$release_url/gvisor-x86_64.tar.bz2" --output "$archive"
+          curl --fail --location --silent --show-error "$release_url/SHA256SUMS" --output "$sums"
+          printf '%s  %s\n' \
+            "$(jq -r '.gvisorRuntimeCandidate.sha256SumsSha256' versions.lock)" "$sums" | sha256sum --check
+          expected="$(jq -r '.gvisorRuntimeCandidate.archiveSha256' versions.lock)"
+          actual="$(awk '$2 == "gvisor-x86_64.tar.bz2" {print $1}' "$sums")"
+          test "$actual" = "$expected"
+          (cd "${RUNNER_TEMP}" && sha256sum --check <(printf '%s  %s\n' "$expected" "$archive"))
+
+          sudo tar -xjf "$archive" -C /usr/local/bin
+          runsc --version | tee "${RUNNER_TEMP}/runsc-version.txt"
+          grep -F 'release-20261123.2' "${RUNNER_TEMP}/runsc-version.txt"
+          sudo runsc install -- --overlay2=none
+          sudo systemctl restart docker
+          docker info --format '{{json .Runtimes}}' | jq -e 'has("runsc")'
+
+          smoke_image="$(jq -r '.openSandboxCandidate.smokeImage' versions.lock)"
+          docker pull --platform linux/amd64 "$smoke_image"
+          test "$(docker run --rm --pull=never --platform linux/amd64 --runtime=runsc "$smoke_image" echo gvisor-runtime-ok)" = gvisor-runtime-ok
+          echo "PASS: hash-verified gVisor runtime executes a Linux/amd64 container"
+
+      - name: Run pinned OpenSandbox API and A/B isolation probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          osb_source="${RUNNER_TEMP}/OpenSandbox"
+          work_dir="${RUNNER_TEMP}/opensandbox-gvisor-poc"
+          mkdir -m 700 -p "$work_dir"
+          server_pid=""
+          docker volume ls -q | sort > "$work_dir/volumes.before"
+          docker network ls -q | sort > "$work_dir/networks.before"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            set +e
+            if [[ "$status" -ne 0 && -f "$work_dir/server.log" ]]; then
+              echo "OpenSandbox server log tail (temporary API key redacted):" >&2
+              if [[ -n "${OPEN_SANDBOX_API_KEY:-}" ]]; then
+                sed "s/${OPEN_SANDBOX_API_KEY}/[REDACTED]/g" "$work_dir/server.log" | tail -n 100 >&2
+              else
+                tail -n 100 "$work_dir/server.log" >&2
+              fi
+            fi
+            if [[ -n "$server_pid" ]]; then
+              kill -TERM "$server_pid" 2>/dev/null
+              wait "$server_pid" 2>/dev/null
+            fi
+            containers="$(docker ps -aq --filter 'label=gwork.poc=opensandbox-gvisor')"
+            if [[ -n "$containers" ]]; then docker rm -f $containers >/dev/null; fi
+            remaining="$(docker ps -aq --filter 'label=gwork.poc=opensandbox-gvisor')"
+            if [[ -n "$remaining" ]]; then
+              echo "OpenSandbox POC containers remain after cleanup" >&2
+              status=1
+            else
+              echo "PASS: no OpenSandbox POC containers remain"
+            fi
+            new_volumes="$(comm -13 "$work_dir/volumes.before" <(docker volume ls -q | sort))"
+            if [[ -n "$new_volumes" ]]; then
+              while IFS= read -r volume; do
+                [[ -z "$volume" ]] || docker volume rm "$volume" >/dev/null || status=1
+              done <<< "$new_volumes"
+            fi
+            new_networks="$(comm -13 "$work_dir/networks.before" <(docker network ls -q | sort))"
+            if [[ -n "$new_networks" ]]; then
+              while IFS= read -r network; do
+                [[ -z "$network" ]] || docker network rm "$network" >/dev/null || status=1
+              done <<< "$new_networks"
+            fi
+            remaining_volumes="$(comm -13 "$work_dir/volumes.before" <(docker volume ls -q | sort))"
+            remaining_networks="$(comm -13 "$work_dir/networks.before" <(docker network ls -q | sort))"
+            if [[ -n "$remaining_volumes$remaining_networks" ]]; then
+              echo "OpenSandbox POC volumes or networks remain after cleanup" >&2
+              status=1
+            else
+              echo "PASS: no OpenSandbox POC volumes or networks remain"
+            fi
+            if [[ -n "$osb_source" ]]; then rm -rf "$osb_source"; fi
+            rm -rf "$work_dir"
+            exit "$status"
+          }
+          trap cleanup EXIT
+
+          tag="$(jq -r '.openSandboxCandidate.tag' versions.lock)"
+          commit="$(jq -r '.openSandboxCandidate.commit' versions.lock)"
+          git clone --quiet --depth 1 --branch "$tag" https://github.com/opensandbox-group/OpenSandbox.git "$osb_source"
+          test "$(git -C "$osb_source" rev-parse HEAD)" = "$commit"
+          echo "OpenSandbox source commit: $commit"
+
+          uv sync --frozen --no-dev --python 3.12.14 --project "$osb_source/server"
+          uv sync --frozen --no-dev --python 3.12.14 --project "$osb_source/sdks/sandbox/python"
+          execd_image="$(jq -r '.openSandboxCandidate.execdImage' versions.lock)"
+          docker pull --platform linux/amd64 "$execd_image"
+
+          cat > "$work_dir/server.toml" <<TOML
+          [server]
+          host = "127.0.0.1"
+          port = 8080
+          max_sandbox_timeout_seconds = 300
+
+          [runtime]
+          type = "docker"
+          execd_image = "$execd_image"
+
+          [secure_runtime]
+          type = "gvisor"
+          docker_runtime = "runsc"
+
+          [docker]
+          network_mode = "bridge"
+          publish_host = "127.0.0.1"
+          port_range_min = 45000
+          port_range_max = 45100
+
+          [storage]
+          allowed_host_paths = []
+
+          [ingress]
+          mode = "direct"
+          TOML
+
+          api_key="$(openssl rand -hex 32)"
+          echo "::add-mask::$api_key"
+          export OPEN_SANDBOX_API_KEY="$api_key"
+          export OPENSANDBOX_SERVER_API_KEY="$api_key"
+          unset api_key
+
+          "$osb_source/server/.venv/bin/opensandbox-server" --config "$work_dir/server.toml" >"$work_dir/server.log" 2>&1 &
+          server_pid=$!
+          ready=0
+          for _ in $(seq 1 90); do
+            if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then ready=1; break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if [[ "$ready" != 1 ]]; then
+            echo "OpenSandbox server failed to become ready; sanitized tail follows" >&2
+            sed "s/${OPEN_SANDBOX_API_KEY}/[REDACTED]/g" "$work_dir/server.log" | tail -n 100 >&2
+            exit 1
+          fi
+
+          export GWORK_OPENSANDBOX_SMOKE_IMAGE="$(jq -r '.openSandboxCandidate.smokeImage' versions.lock)"
+          uv run --frozen --project "$osb_source/sdks/sandbox/python" \
+            python "$GITHUB_WORKSPACE/tests/integration/opensandbox-gvisor-poc.py"
