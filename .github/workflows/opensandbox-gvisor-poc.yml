@@ -9,15 +9,13 @@ on:
       - .github/workflows/opensandbox-gvisor-poc.yml
       - tests/integration/opensandbox-gvisor-poc.py
       - versions.lock
-      - docs/runbooks/runtime-isolation.md
-      - docs/project/wbs.md
 
 permissions:
   contents: read
 
 jobs:
   opensandbox-gvisor-amd64:
-    # Manual, trusted-branch-only experiment. No repository secrets are used.
+    # Trusted-branch-only experiment. No repository secrets are used.
     if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/codex/g1-approval-deadline'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
