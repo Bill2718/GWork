@@ -8,7 +8,7 @@
 :root{color-scheme:light;--ink:#172239;--muted:#536078;--line:#e2e7ef;--soft:#f5f7fb;--blue:#2256d8;--blue-soft:#eaf0ff;--green:#12664e}
 *{box-sizing:border-box}
 body{margin:0;background:white;color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
-button,textarea{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,textarea:focus-visible,summary:focus-visible,.fixture-feedback:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 [hidden]{display:none!important}
 .shell{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100dvh}
 .nav{background:#f5f7fa;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:26px 16px;gap:24px}
@@ -446,10 +446,12 @@ th,td{padding:10px 8px;border-bottom:1px solid var(--line)}th{background:#edf1f8
   disconnectButton.addEventListener("click", () => {
     fixture.connection = "OFFLINE";
     renderRunFixture();
+    runFeedback.focus();
   });
   reconnectButton.addEventListener("click", () => {
     fixture.connection = "CONNECTED";
     renderRunFixture("连接已恢复（合成预览）；不代表工具调用无缝恢复。");
+    runFeedback.focus();
   });
   newRunButton.addEventListener("click", () => {
     fixture.sequence += 1;
