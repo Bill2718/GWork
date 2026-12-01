@@ -12,6 +12,8 @@ from datetime import timedelta
 
 from opensandbox import Sandbox
 from opensandbox.config import ConnectionConfig
+from opensandbox.exceptions import SandboxApiException
+from opensandbox.models import NetworkPolicy
 
 
 IMAGE = os.environ["GWORK_OPENSANDBOX_SMOKE_IMAGE"]
@@ -98,6 +100,24 @@ async def main() -> None:
         assert b_state["Running"] is True, "B stopped when A was destroyed"
         assert await command(sandbox_b, "printf run-b-survived") == "run-b-survived"
         print("PASS: destroying A removes its container while B remains running")
+
+        unexpected_policy_sandbox: Sandbox | None = None
+        try:
+            unexpected_policy_sandbox = await Sandbox.create(
+                **common,
+                metadata={**METADATA, "gwork.run": "egress-policy-rejection"},
+                network_policy=NetworkPolicy(default_action="deny", egress=[]),
+            )
+        except SandboxApiException as error:
+            assert error.status_code == 400, (
+                f"Expected gVisor network policy to fail closed with HTTP 400, "
+                f"got {error.status_code}"
+            )
+            print("PASS: OpenSandbox rejects egress policy with gVisor (HTTP 400)")
+        else:
+            assert unexpected_policy_sandbox is not None
+            sandboxes.append(unexpected_policy_sandbox)
+            raise AssertionError("OpenSandbox unexpectedly accepted network policy with gVisor")
     finally:
         for sandbox in reversed(sandboxes):
             try:
