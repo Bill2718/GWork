@@ -64,7 +64,7 @@ fi
 export GWORK_WORKBENCH_OUTPUT="$output"
 pnpm --filter @gwork/harness-adapter build
 case "$mode" in
-  verify) node --test tests/workbench/workbench.test.mjs ;;
+  verify) node --test --test-concurrency=1 tests/workbench/workbench.test.mjs tests/workbench/replay.test.mjs ;;
   restore) node --test tests/workbench/restore.test.mjs ;;
   serve)
     echo "合成任务成果目录 $GWORK_WORKBENCH_OUTPUT"

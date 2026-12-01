@@ -191,8 +191,8 @@ export async function openLocalStore(connectionString) {
       });
     },
 
-    /** @param {string} owner @param {string} runId @param {number} afterSeq */
-    async readEvents(owner, runId, afterSeq) {
+    /** @param {string} owner @param {string} runId @param {number} afterSeq @param {string | null} [typeFilter] */
+    async readEvents(owner, runId, afterSeq, typeFilter = null) {
       if (!Number.isSafeInteger(afterSeq) || afterSeq < 0) throw new TypeError("Invalid event cursor");
       if (!UUID_PATTERN.test(runId)) return null;
       return schedule(async () => {
@@ -206,12 +206,13 @@ export async function openLocalStore(connectionString) {
              SELECT schema_version, event_id, seq, at, type, payload
              FROM gwork_local_events
              WHERE run_id = r.run_id AND seq > $3
+               AND ($5::text IS NULL OR type = $5)
              ORDER BY seq
              LIMIT $4
            ) AS e ON true
            WHERE r.owner_id = $1 AND r.run_id = $2
            ORDER BY e.seq`,
-          [owner, runId, afterSeq, REPLAY_PAGE_SIZE],
+          [owner, runId, afterSeq, REPLAY_PAGE_SIZE, typeFilter],
         );
         if (result.rows.length === 0) return null;
         return result.rows.flatMap((event) =>

@@ -74,8 +74,7 @@ async function verifiedReport(directory) {
 }
 
 async function committedReport(store, scope, runId, directory) {
-  const events = await store.readEvents(scope, runId, 0);
-  const committed = events?.filter(({ type }) => type === "artifact.created");
+  const committed = await store.readEvents(scope, runId, 0, "artifact.created");
   if (committed?.length !== documentTypes.size) throw new Error("Artifact records unavailable");
   const report = await verifiedReport(directory);
   for (const [name, { sha256 }] of report.files) {
@@ -109,10 +108,6 @@ async function streamEvents(store, scope, run, request, response) {
           await once(response, "drain", { signal: abort.signal });
         }
         cursor = event.seq;
-        if (event.type === "run.finished") {
-          response.end();
-          return;
-        }
       }
       next = await store.getRun(scope, run.runId);
       if (!next || (terminal.has(next.status) && cursor >= next.lastSeq)) break;
